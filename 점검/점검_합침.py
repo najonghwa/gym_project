@@ -865,7 +865,7 @@ def _xj_valve(g, add):   # (A) 밸브 조작
 
 def _xj_tank(g, add):   # (B) 받는 탱크 가득 참
     # ---------------- (B) 받는 탱크 가득 참 ----------------
-    sn = "현실성 받는 탱크 가득 참"; B = {k: g(sn, k) for k in ("b_lad0", "b_lad_near", "b_near_2d", "b_lad_lah", "b_lah10", "b_lah_2d", "b_spill", "b_lad_spill", "b_spill_2d", "b_spill2", "b_log")}
+    sn = "현실성 받는 탱크 가득 참"; B = {k: g(sn, k) for k in ("b_lad0", "b_lad_near", "b_near_2d", "b_lad_lah", "b_lah10", "b_lah_2d", "b_full", "b_lad_full", "b_c2mid", "b_c2mid_2d", "b_c2full", "b_c2full_2d", "b_log")}
     bl = B["b_log"]
     if bl and bl.get("lg"):
         lg = bl["lg"]; il = next((i for i, r in enumerate(lg) if r[6] is not None), None)
@@ -882,41 +882,44 @@ def _xj_tank(g, add):   # (B) 받는 탱크 가득 참
             add("X8", f"받는 탱크 LT HH(97 %)에서 받는 밸브가 닫힘 — {L3} · 도면: 97 % 도달 뒤 공정 60초 안에 초류 밸브가 닫힘(밸브 빨강 · 밸브 줄 단추 · 도면 밸브)이고 닫힌 채 공정 10분 동안 초류 증가 ≤ 0.05 kg, LT HH 고리가 화면에 보인다(실제: LT HH Interlock이 닫고 운전원이 열 때까지 그대로 — v145부터 레시피도 다시 열지 않는다)",
                 ok, f"LT HH {tl / 3600:.2f} h 초류 {fl0:.3f} kg → 60초 안 닫힘 {'있음' if closed else '없음'}(밸브 상태 {lg[min(len(lg) - 1, il + 20)][3]} · 단추 {lg[min(len(lg) - 1, il + 20)][4]} · 색 {lg[min(len(lg) - 1, il + 20)][5]}) · 10분 뒤 초류 +{inc if inc is None else round(inc, 3)} kg(밸브 {l10['VLV']['F'] if l10 else None}, 단계 {l10['st'] if l10 else None}) · 고리 보임 {'있음' if ring else '없음'} · 고리 자리 빨간 화소 +{red} · 도면 밸브 {v2}",
                 "60초 안 닫힘 · ≤ 0.05 kg · 고리 보임 · 도면 닫힘")
-        isp = next((i for i, r in enumerate(lg) if r[7] > 0.05), None)
-        sp, sp2, lsp = B["b_spill"], B["b_spill2"], B["b_lad_spill"]
-        if isp is not None and sp and sp2 and lsp:
-            fxr = next((r for r in lg[isp:] if r[9] == 1 and r[10] == 1), None); dtv = None if not fxr else round(fxr[0] - lg[isp][0], 2)
-            base, a, b = _xpng("x_b0_fore.png"), _xpng("x_b_spill_fore_a.png"), _xpng("x_b_spill_fore_b.png"); frac_rows = None; hue = hueT = (None, None, 0)
-            if base and a and b:
-                q = lsp["fore"]; x = q["spx"]; r0, r1 = int(q["top"][1]), int(q["bot"][1] + 10); rows = list(range(r0, r1 + 1))
-                ch = [r for r in rows if any(_xdiff(a, base, x + dx, r, 0) > 25 and _xdiff(b, base, x + dx, r, 0) > 25 for dx in (-2, 0, 2))]
-                frac_rows = len(ch) / max(1, len(rows))
-                hue = _xhs([_xpx(a, x + dx, r) for r in ch for dx in (-1, 0, 1) if _xdiff(a, base, x + dx, r, 0) > 25])   # 넘침 줄기 화소
-                ys_, xs_, rs_ = _xlad(q["lad"]); xl = _xmed(xs_)
-                hueT = _xhs([_xpx(a, xl + dx, r) for r in range(int(min(rs_)) + 6, int(max(rs_)) - 5) for dx in (-1, 0, 1) if _xdiff(a, base, xl + dx, r, 0) > 25])   # 같은 그림의 탱크 안 액 화소
-            dt = (sp2["t"] - sp["t"]) / 3600; rate = (sp2["spill"][0] - sp["spill"][0]) / dt if dt > 0 else None; inflow = ((sp["Dk"] or 0) + (sp2["Dk"] or 0)) / 2
-            add("X9", f"받는 탱크가 가득 찬 뒤에도 들어오면 넘침 — {L3}: 넘친 양 > 0.05 kg이면 화면 2초 안에 넘침 줄기 · 바닥 웅덩이가 보이고(그림 화소: 탱크 옆 줄기 자리의 30 % 넘는 줄이 빈 탱크 그림과 다름), 넘친 양 증가율 = 들어오는 유량 ± 5 %",
-                dtv is not None and dtv <= 2 and frac_rows is not None and frac_rows >= 0.3 and rate is not None and inflow > 0 and abs(rate - inflow) <= 0.05 * inflow,
-                f"넘침 시작 {lg[isp][1] / 3600:.2f} h → 줄기 · 웅덩이 보임 +{dtv} s · 줄기 자리 달라진 줄 몫 {frac_rows if frac_rows is None else round(frac_rows, 2)} · 넘친 양 증가 {rate if rate is None else round(rate, 2)} kg/h · 들어오는 유량(유출) {inflow:.2f} kg/h", "≤ 2 s · ≥ 0.3 · ± 5 %")
-            add("X9", f"넘침 줄기 · 웅덩이의 색 — {L3}: 넘친 것은 탱크 안 액과 같은 액이므로 같은 색으로 보인다(같은 그림에서 넘침 줄기 화소와 탱크 안 액 화소의 색상 차 ≤ 22°)",
-                hue[0] is not None and hueT[0] is not None and abs(hue[0] - hueT[0]) <= 0.06, f"넘침 줄기 색상 {_xdeg(hue[0])}° · 채도 {hue[1] if hue[1] is None else round(hue[1], 2)}({hue[2]}화소) · 탱크 안 액 {_xdeg(hueT[0])}° · {hueT[1] if hueT[1] is None else round(hueT[1], 2)}({hueT[2]}화소)", "색상 차 ≤ 22°")
-        t2l, t2s = B["b_lah_2d"], B["b_spill_2d"]
-        if t2l and t2s and not t2l.get("hidden") and not t2s.get("hidden"):
-            il2, is2, in2 = _xpng("x_b_lah_2d.png"), _xpng("x_b_spill_2d.png"), _xpng("x_b_near_2d.png"); redL = blueS = None; t2n = B.get("b_near_2d") or {}
-            same = bool(in2) and t2n.get("rect") == t2l.get("rect") == t2s.get("rect")   # LT HH 전 도면 그림과 같은 자리를 찍었으면, 그때 없던 색만 센다(범례 · 밸브 기호 같은 늘 있는 색은 빠짐)
+        # v148 보충: 닫힌 받는 탱크(사용자 11-28 "초류탱크가 넘치는게아니라 여긴리크가없어서 안넘침.. 2차콘덴서에 액이차고 펌프쪽으로") — 기록 열: [화면 s, 공정 s, 초류 kg, 초류 밸브, 단추, 색, PR.lah, 2차 고임, 고리, 2차 액 그림, 그림 높이 몫, 유출, 단계, 펌프 쪽 액, 가득 참, 고임 몫]
+        fu, cm, cf = B["b_full"], B["b_c2mid"], B["b_c2full"]
+        if fu:
+            ifl = next((i for i, r in enumerate(lg) if len(r) > 14 and r[14] == 1), None); later = lg[ifl:] if ifl is not None else []; capF = fu.get("capF") or 0
+            over = [r for r in later if r[2] > capF * 1.001 + 1e-3]; fxo = bool(fu["fx"].get("spillObj") or fu["fx"].get("pudObj"))
+            add("X9", f"받는 탱크가 가득 차도 밖으로 넘치지 않는다(닫힌 진공 용기 — 사용자 11-28) — {L3}: 가득 찬 뒤 초류 탱크 무게 = 용량 ± 0.1 %, 넘침 그림(줄기 · 웅덩이) 없음, 가득 찬 뒤 기록에서 용량을 넘은 표본 0",
+                capF > 0 and abs(fu["fore"] - capF) <= 0.001 * capF + 1e-3 and not fxo and ifl is not None and not over,
+                f"가득 참 {fu['t'] / 3600:.2f} h · 초류 {fu['fore']} kg / 용량 {capF} kg · 넘침 그림 {'있음' if fxo else '없음'} · 가득 찬 뒤 표본 {len(later)}개 중 용량을 넘은 표본 {len(over)}개", "용량 ± 0.1 % · 그림 없음 · 0개")
+        if cm:
+            hf = _segh(cm.get("c2Wet") or 0); dh = abs((cm["fx"].get("c2h") or 0) - hf) if cm["fx"].get("c2") else None
+            add("X9", f"들어오지 못한 액은 2차 응축기(E-H072) 동체에 고이고 그림 액면이 계산을 따른다 — {L3}: 2차 고임 > 0, 그림 높이 몫 = 가로 원통 활꼴 식(고인 부피 몫) ± 0.02. 시험은 2차 응축기 2 L · 환류 · 유출 닫음(1차 응축기 고임 → 미응축 증기 관 → 2차 응축기)",
+                (cm.get("m2H") or 0) > 0 and dh is not None and dh <= 0.02, f"2차 고임 {cm.get('m2H')} kg(몫 {cm.get('c2Wet')}) → 계산 높이 몫 {hf:.3f} · 그림 {cm['fx'].get('c2h')}(차 {None if dh is None else round(dh, 3)})", "고임 > 0 · 차 ≤ 0.02")
+        if cf:
+            inflow = cf.get("ovKg") or 0; pl = cf.get("pumpLiqKg") or 0; fS = (cf.get("fill") or {}).get("S"); sOn = bool(fS) and ((fS[3] if len(fS) > 3 else 0) == 1 or (fS[5] if len(fS) > 5 else 0) > 0)
+            add("X9", f"2차 응축기가 다 차면 넘는 액은 진공 라인으로 넘어가 펌프 쪽으로 — {L3}: 다 찬 뒤(공정 10분) 펌프 쪽 액(계산) = 들어오는 액(1차 응축기 넘침) ± 10 %, 진공 라인 액 모양(관 채움 S)",
+                cf.get("c2Full") is not None and inflow > 0 and abs(pl - inflow) <= 0.1 * inflow and sOn,
+                f"2차 다 참 {'–' if cf.get('c2Full') is None else round(cf['c2Full'] / 3600, 2)} h · 펌프 쪽 액 {pl} kg/h · 들어오는 액 {inflow} kg/h · 2차 고임 {cf.get('m2H')} kg(몫 {cf.get('c2Wet')}) · 진공 라인 채움 {fS}", "± 10 % · 액 모양")
+        t2l, t2m, t2f = B["b_lah_2d"], B["b_c2mid_2d"], B["b_c2full_2d"]   # v148 보충: 넘침 대신 2차 응축기 액면
+        if t2l and not t2l.get("hidden"):
+            il2, in2 = _xpng("x_b_lah_2d.png"), _xpng("x_b_near_2d.png"); redL = None; t2n = B.get("b_near_2d") or {}
+            same = bool(in2) and t2n.get("rect") == t2l.get("rect")   # LT HH 전 도면 그림과 같은 자리를 찍었으면, 그때 없던 색만 센다(범례 · 밸브 기호 같은 늘 있는 색은 빠짐)
             isred = lambda c: c[0] > 190 and c[1] < 130 and c[2] < 130
             if il2:
                 (x0, y0), (x1, y1) = t2l["tank"]; vp = t2l.get("vpos") or []; offv = lambda x, y: all(math.hypot(x - v[1], y - v[2]) > v[3] for v in vp)   # 밸브 기호(닫히면 빨강)는 빼고 센다
                 redL = sum(1 for y in range(int(y0 - 30), int(y0 + 0.2 * (y1 - y0))) for x in range(int(x0 - 40), int(x1 + 40)) if offv(x, y) and isred(_xpx(il2, x, y)) and not (same and isred(_xpx(in2, x, y))))
-            if is2:
-                (x0, y0), (x1, y1) = t2s["tank"]; blueS = sum(1 for y in range(int(y0), int(y1 + 28)) for x in range(int(x1 + 3), int(x1 + 38)) if _xblue(_xpx(is2, x, y)) and not (same and _xblue(_xpx(in2, x, y))))
-            okL = bool(t2l["hits"]) or (redL is not None and redL >= 30); okS = bool(t2s["hits"]) or (blueS is not None and blueS >= 40)
-            add("X9", "받는 탱크 LT HH · 넘침 — 도면: LT HH가 되면 표시(요소 또는 탱크 둘레 빨간 표시)가 보이고, 넘치면 넘침 표시(요소 또는 탱크 옆 액 색)가 보인다(도면 그림 화소 · 요소)",
-                okL and okS, f"LT HH 때 표시 요소 {t2l['hits'] or '0개'} · 새로 생긴 빨간 화소 {redL} · 밸브 {t2l['valveF']} / 넘침 때(넘친 양 {t2s['spill']} kg) 표시 요소 {t2s['hits'] or '0개'} · 탱크 옆에 새로 생긴 액 색 화소 {blueS}" + ("" if same else " · LT HH 전 기준 그림 없음(늘 있는 색도 셈)"), "LT HH 표시 · 넘침 표시 모두 있음")
+            okL = bool(t2l["hits"]) or (redL is not None and redL >= 30)
+            ov2 = [h for d in (t2m, t2f) if d for h in (d.get("hits") or []) if re.search(r"spill|pud|ovf|overflow|넘침", h)]; okC = bool(t2m) and bool(t2f); c2s = []
+            for nm, d in (("고임 40 %", t2m), ("다 참", t2f)):
+                if not d or d.get("hidden"): okC = False; continue
+                c = d.get("c2") or {}; hf = _segh(d.get("c2Wet") or 0); dv = abs(c["h"] / c["D"] - hf) if c.get("on") and c.get("D") else None
+                okC = okC and dv is not None and dv <= 0.02; c2s.append(f"{nm}: 고임 몫 {d.get('c2Wet')} → 계산 높이 몫 {hf:.3f} · 그림 {None if not c.get('D') else round(c['h'] / c['D'], 3)}")
+            add("X9", "받는 탱크 LT HH · 가득 참 — 도면: LT HH가 되면 표시(요소 또는 탱크 둘레 빨간 표시)가 보이고, 가득 찬 뒤에는 넘침 표시가 없고 2차 응축기(E-H072) 액면이 계산 고임을 따른다(높이 몫 ± 0.02, v148)",
+                okL and not ov2 and okC, f"LT HH 때 표시 요소 {t2l['hits'] or '0개'} · 새로 생긴 빨간 화소 {redL} · 밸브 {t2l['valveF']} / 넘침 표시 요소 {ov2 or '없음'} / " + " · ".join(c2s) + ("" if same else " · LT HH 전 기준 그림 없음(빨간 화소를 기준 없이 셈)"),
+                "LT HH 표시 · 넘침 표시 없음 · 높이 몫 차 ≤ 0.02")
 
 def _xj_level(g, add):   # 액면(받는 탱크 · 정제기)
     # ---------------- 액면(받는 탱크 · 정제기) ----------------
-    sn = "현실성 받는 탱크 가득 참"; B = {k: g(sn, k) for k in ("b_lad_near", "b_lad_spill")}
+    sn = "현실성 받는 탱크 가득 참"; B = {k: g(sn, k) for k in ("b_lad_near", "b_lad_full")}
     rows7 = []; ok7 = True
     E = {k: g("현실성 액면 · 배치 끝", k) for k in ["e_lad0", "e_end_log", "e_end_3d", "e_end_ga", "e_end_2d", "e_end_ga2"] + [f"{p}{h}" for h in (6, 30, 50) for p in ("e_lad", "e_rate", "e_seg", "e_p2_")]}
     base = {k: _xpng(f"x_e0_{k}.png") for k in ("fore", "main")}
@@ -929,8 +932,8 @@ def _xj_level(g, add):   # 액면(받는 탱크 · 정제기)
             fc, fm, top = _xlevels3d(ld, base[k], a, b, k)
             if fm is None or abs(fm - fc) > 0.03: ok7 = False
             rows7.append(f"{h} h {'초류' if k == 'fore' else '본류'} {ld[k]['m']:.1f} kg 계산 {100 * fc:.1f} % · 화면 {'-' if fm is None else f'{100 * fm:.1f} %'}")
-    for tg, nm in (("b_lad_near", "LT HH 직전"), ("b_lad_spill", "넘침")):
-        ld = B.get(tg); bb0 = _xpng("x_b0_fore.png"); stem = {"b_lad_near": "x_b_near_fore", "b_lad_spill": "x_b_spill_fore"}[tg]; a, b = _xpng(stem + "_a.png"), _xpng(stem + "_b.png")
+    for tg, nm in (("b_lad_near", "LT HH 직전"), ("b_lad_full", "가득 참")):
+        ld = B.get(tg); bb0 = _xpng("x_b0_fore.png"); stem = {"b_lad_near": "x_b_near_fore", "b_lad_full": "x_b_full_fore"}[tg]; a, b = _xpng(stem + "_a.png"), _xpng(stem + "_b.png")
         if ld and bb0 and a and b:
             fc, fm, top = _xlevels3d(ld, bb0, a, b, "fore")
             if fm is None or abs(fm - fc) > 0.03: ok7 = False
@@ -1148,6 +1151,9 @@ def judge_real(g, add):
 # ---------- 새 디자인(v132~) 판정 줄: 번호 = 현실성 항목 번호(기본 표현 줄은 XD), 이름은 '새 디자인:'으로 시작 ----------
 # 기준은 v132 작업 기록(진행.md)의 제안 N1 ~ N16과 그쪽 판정(judge2 · 3 · 4.py)을 그대로 옮겼다. 재는 방법을 고친 곳은 줄 이름 · 잰 값에 밝혔다. N17(가벼움 = v131 화소)은 넣지 않는다.
 G_DS = lambda q: min(1.5, 0.9 * (q / 25) ** 0.6) if q > 0.05 else 0.0   # 김 진하기 규칙(새 디자인 표시 규칙): 0.9 × (계산 유량 ÷ 25 kg/h)^0.6, 1.5에서 자름
+# v148(12-01): dsflow.js 탐침은 유량 q를 소수 셋째 자리, 목표 진하기를 넷째 자리로 반올림해 적는다. 유량이 0.07 kg/h 안팎이면 반올림만으로 규칙값이 ±0.45 % 흔들려
+#  (진공 펌프 정지 0.066 kg/h 표본 — 목표 ÷ 규칙값 0.9946) 기준 1 ± 0.005에 걸린다. 그래서 기록 반올림 폭 안의 규칙값 범위에 기준을 더해 본다.
+G_DS_OK = lambda q, tg: G_DS(max(q - 5e-4, 0.0)) * 0.995 - 5e-5 <= tg <= G_DS(q + 5e-4) * 1.005 + 5e-5
 RO_DS = lambda q: max(0.0011, 0.002585 * math.sqrt(max(0, q)))          # 물줄기 반지름 규칙(m, 사용자가 정한 것 8): max(1.1 mm, 2.585 mm × √유량)
 VK_DS = ["head", "neck", "col", "V", "bon", "tub", "T2", "C2", "S", "J", "jk"]
 VN_DS = {"head": "정제기 위", "neck": "목관", "col": "컬럼", "V": "증기관", "bon": "응축기 뚜껑", "tub": "응축기 관", "T2": "배기관", "C2": "2차 응축기", "S": "진공 라인", "J": "스팀 관", "jk": "자켓"}
@@ -1181,7 +1187,7 @@ def _xd_n3(g, add):   # N3: 김 진하기 규칙 · 흐름 0이면 0(모든 새 
     # 그 표본에서 김을 켜면 같은 제안의 N1(증기관은 꼭대기를 넘은 뒤, 뚜껑 · 관은 앞 구간 뒤)을 어긴다. v132 쪽 V4도 정제기 위만 쟀다. 그래서 진하기 비는 켜진 표본으로 보고,
     # 앞머리 전 표본은 따로 세어 '앞머리 규칙이 있는 구간에서 켜지기 바로 앞에만(바로 앞 표본이 켜짐이 아니고 이어서 켜짐)' 있는지 본다. 기준값 1 ± 0.005는 그대로.
     src = [("새디자인 끓기 시작", "ds_boil"), ("새디자인 6 h 밸브", "ds_hold"), ("새디자인 1차 냉매 95도", "ds_cv"), ("새디자인 진공 펌프 정지", "ds_pv"), ("새디자인 배치 끝", "ds_ev")]
-    rat = []; jk = []; bad0 = []; tot = 0; used = []; pre = []; badpre = []
+    rat = []; jk = []; bad0 = []; tot = 0; used = []; pre = []; badpre = []; ratbad = []
     for sn, t in src:
         d = g(sn, t)
         if not d or not d.get("n3"): continue
@@ -1196,7 +1202,9 @@ def _xd_n3(g, add):   # N3: 김 진하기 규칙 · 흐름 0이면 0(모든 새 
                     st.append(0)
                     if tg > 0: bad0.append(f"{VN_DS[k]} {tt / 60:.1f}분 유량 {q} · 목표 {tg}")
                 elif k == "jk": st.append(None); jk.append(tg / (0.35 * G_DS(q)))
-                elif tg > 0: st.append(1); rat.append(tg / G_DS(q))
+                elif tg > 0:
+                    st.append(1); rat.append(tg / G_DS(q))
+                    if not G_DS_OK(q, tg): ratbad.append(f"{sn0} {VN_DS[k]} {tt / 60:.1f}분 유량 {q} · 목표 {tg}")
                 else: st.append(2)
             i = 0
             while i < len(st):
@@ -1208,10 +1216,10 @@ def _xd_n3(g, add):   # N3: 김 진하기 규칙 · 흐름 0이면 0(모든 새 
     if not used: return
     pres = " · ".join(f"{a} {VN_DS[k]} {n}" for a, k, _, n in pre)
     add("X32", f"{DS3} 김 진하기 ∝ 증발량 — 목표 진하기 = 0.9 × (계산 유량 ÷ 25 kg/h)^0.6, 증기 김(정제기 위 ~ 진공 라인)과 스팀 관(N3). 증기관 · 뚜껑 · 관 · 배기관 · 2차는 앞머리가 닿은 뒤의 표본으로 잰다(N1 차례 — 앞머리 전 표본은 켜지기 바로 앞에만). 자켓 안 김 띠는 v142에서 뺐다(Y17 — 액 속 김처럼 보임)",
-        bool(rat) and min(rat) >= 0.995 and max(rat) <= 1.005 and not badpre,
-        f"장면 {used} · 목표 ÷ 규칙값 {round(min(rat), 4) if rat else '–'} ~ {round(max(rat), 4) if rat else '–'}({len(rat)}표본, 켜진 구간) · 앞머리 전 표본 {sum(r[3] for r in pre)}개({pres or '없음'} — 모두 켜지기 바로 앞) · 그 밖에 유량 > 0.05인데 목표 0인 표본 {sum(r[3] for r in badpre)}개"
+        bool(rat) and not ratbad and not badpre,
+        f"장면 {used} · 목표 ÷ 규칙값 {round(min(rat), 4) if rat else '–'} ~ {round(max(rat), 4) if rat else '–'}({len(rat)}표본, 켜진 구간) · 기록 반올림 폭을 넘게 어긋난 표본 {len(ratbad)}개{(' — ' + ' / '.join(ratbad[:3])) if ratbad else ''} · 앞머리 전 표본 {sum(r[3] for r in pre)}개({pres or '없음'} — 모두 켜지기 바로 앞) · 그 밖에 유량 > 0.05인데 목표 0인 표본 {sum(r[3] for r in badpre)}개"
         + (f"({' · '.join(f'{a} {VN_DS[k]} {m}분부터 {n}' for a, k, m, n in badpre[:4])})" if badpre else "") + f" · 자켓 ÷ (0.35 × 규칙값) {round(min(jk), 4) if jk else '–'} ~ {round(max(jk), 4) if jk else '–'}",
-        "1 ± 0.005(켜진 구간) · 앞머리 전 표본은 앞머리 규칙이 있는 구간에서 켜지기 바로 앞에만")
+        "1 ± 0.005(켜진 구간 — 기록 반올림 폭: 유량 소수 셋째 · 진하기 넷째 자리를 더함) · 앞머리 전 표본은 앞머리 규칙이 있는 구간에서 켜지기 바로 앞에만")
     add("X33", f"{DS3} 흐름이 0이면 김 0 — 계산 유량 ≤ 0.05 kg/h인 구간의 목표 진하기 0(N3)", tot > 0 and not bad0, f"장면 {used} · 표본 × 구간 {tot} · 어긋남 {len(bad0)}개{(' — ' + ' / '.join(bad0[:3])) if bad0 else ''}", "어긋남 0")
 
 def _xd_valve(g, add):   # N9 · N10 · N11 · N12 · N4
@@ -1312,12 +1320,12 @@ def _xd_pstop(g, add):   # N6 · 4단계 A7
             if q <= 0.05 or k in ("head", "neck", "col"):
                 if tg > 0: bad.append((k, round(tt / 60, 1), q, tg))
             elif tg > 0:
-                if abs(tg / G_DS(q) - 1) > 0.005: bad.append((k, round(tt / 60, 1), q, tg))
+                if not G_DS_OK(q, tg): bad.append((k, round(tt / 60, 1), q, tg))
                 else: shown.append((k, q))
     c2 = (p2 or {}).get("calc") or {}
     add("X29", f"{DS3} 진공 펌프 정지 — 끓지 않는 동안(증발 < 1 kg/h) 정제기 위 · 목관 · 컬럼 김은 0, 증기관 · 뚜껑 · 관 김은 관에 남아 응축기로 빠지는 증기(계산 넘는 증기)대로 — 0.05 kg/h 넘는 동안만 김 진하기 규칙만큼 옅게(현장 실제, 사용자 11-27 '실제처럼해줘'. 전: 끓지 않으면 모두 0)", bool(nbs) and not bad,
         f"끓지 않는 1 s 표본 {len(nbs)}개 · 규칙과 다른 김 {len(bad)}개" + (f"({bad[:3]})" if bad else "") + f" · 남은 증기로 옅게 보인 띠 {len(shown)}번" + (f"({_dsnm(sorted(set(k for k, _ in shown)))} · 최대 {max(q for _, q in shown):.3f} kg/h)" if shown else "")
-        + f" · 40 s 한 점: 증발 {c2.get('vdot')} · 넘는 증기 {c2.get('vpass')} kg/h", "정제기 위 · 목관 · 컬럼 0 · 그 밖은 그 띠 계산 유량의 김 진하기 규칙(0.05 kg/h 이하면 0)")
+        + f" · 40 s 한 점: 증발 {c2.get('vdot')} · 넘는 증기 {c2.get('vpass')} kg/h", "정제기 위 · 목관 · 컬럼 0 · 그 밖은 그 띠 계산 유량의 김 진하기 규칙(0.05 kg/h 이하면 0, 규칙 비교에 기록 반올림 폭을 더함)")
 
 def _xd_end(g, add):   # N7
     sn = "새디자인 배치 끝"; ev, e1 = g(sn, "ds_ev"), g(sn, "ds_e1")
@@ -1387,22 +1395,39 @@ def _xd_flood(g, add):   # N14
 def _xd_lah(g, add):   # N15
     d = g("새디자인 받는 탱크 고액위", "ds_lah")
     if not d or not d.get("s"): return
-    s = d["s"]; bad = [r for r in s if r[3] != r[4]]; saw = any(r[3] for r in s); sp = next((r for r in s if r[5]), None)
-    add("X8", f"{DS3} 받는 탱크 LT HH 고리 = 계산 LT HH(PR.lah)(N15). v145부터 레시피도 인터록이 닫은 밸브를 다시 열지 않는다(이 장면은 운전원이 밸브 단추로 다시 열어 넘침을 본다)", saw and not bad,
-        f"표본 {len(s)} · LT HH 본 표본 {sum(r[3] for r in s)} · 고리와 계산이 다른 표본 {len(bad)} · 넘침 줄기 {('켜짐 ' + str(round(sp[0] - s[0][0], 1)) + ' s') if sp else '없음'} · 마지막 넘친 양 {s[-1][7]} kg · 초류 밸브 {s[-1][8]}", "고리 = PR.lah(모든 표본) · LT HH를 본 표본 있음")
-    # N15의 뒷부분(넘친 양이 늘면 넘침 줄기 · 웅덩이 반지름 증가 — 그쪽 4단계 A10은 적기만 했다). 표본 = [화면 s, 공정 s, 초류 kg, 계산 LT HH, 고리, 줄기, 웅덩이 반지름, 넘친 양 kg, 초류 밸브]
-    # 넘친 양 0.05 kg과 켜지는 데 화면 2 s 여유는 가벼움 화면 X9 기준과 같은 값
-    i0 = next((i for i, r in enumerate(s) if r[7] > 0.05), None)
-    if i0 is None:
-        add("X9", f"{DS3} 받는 탱크가 넘치면 넘침 줄기 · 웅덩이 — 넘친 양이 늘면 줄기가 보이고 웅덩이 반지름이 커진다(N15)", None, f"넘친 양이 0.05 kg을 넘지 않아 못 봄(마지막 {s[-1][7]} kg)", "–"); return
-    t0 = s[i0][0]; on1 = next((r for r in s[i0:] if r[5]), None); dt = None if on1 is None else round(on1[0] - t0, 2)
-    inc = [s[i] for i in range(max(1, i0), len(s)) if s[i][7] > s[i - 1][7] + 1e-6 and s[i][7] > 0.05 and s[i][0] - t0 > 2]
-    off = [r for r in inc if not r[5]]; low = [r for r in s if r[5] and r[7] <= 0.05]
-    sub = [r for i, r in enumerate(s[i0:]) if i == 0 or r[7] > s[i0 + i - 1][7] + 1e-6]; dec = [(a[6], b[6]) for a, b in zip(sub, sub[1:]) if b[6] < a[6] - 1e-6]
-    ok = dt is not None and dt <= 2 and not off and not low and not dec and s[-1][6] > s[i0][6]
-    add("X9", f"{DS3} 받는 탱크가 넘치면 넘침 줄기 · 웅덩이 — 넘친 양이 늘면 줄기가 보이고 웅덩이 반지름이 커진다(N15)", bool(ok),
-        f"넘친 양 {s[i0][7]} → {s[-1][7]} kg(화면 {round(s[-1][0] - t0, 1)} s) · 0.05 kg 넘은 뒤 줄기 켜짐 {dt} s · 그 뒤 넘친 양이 는 표본 {len(inc)}개 중 줄기 꺼짐 {len(off)} · 0.05 kg 이하에서 줄기 켜짐 {len(low)} · 웅덩이 반지름 {s[i0][6]} → {s[-1][6]}(넘친 양이 늘 때 줄어든 표본 {len(dec)})",
-        "0.05 kg 넘은 뒤 화면 2 s 안에 줄기 · 그 뒤 늘어난 표본마다 줄기 · 0.05 kg 이하면 줄기 없음 · 웅덩이 반지름이 줄지 않고 커짐")
+    s = d["s"]; bad = [r for r in s if r[3] != r[4]]; saw = any(r[3] for r in s)
+    add("X8", f"{DS3} 받는 탱크 LT HH 고리 = 계산 LT HH(PR.lah)(N15). v145부터 레시피도 인터록이 닫은 밸브를 다시 열지 않는다(이 장면은 운전원이 밸브 단추로 다시 열어 가득 차게 한다)", saw and not bad,
+        f"표본 {len(s)} · LT HH 본 표본 {sum(r[3] for r in s)} · 고리와 계산이 다른 표본 {len(bad)} · 마지막 2차 고임 {s[-1][7]} kg · 초류 밸브 {s[-1][8]}", "고리 = PR.lah(모든 표본) · LT HH를 본 표본 있음")
+    # v148 보충: 넘침 대신 2차 응축기 고임(사용자 11-28) — 표본 [화면 s, 공정 s, 초류 kg, 계산 LT HH, 고리, 2차 액 그림, 그림 높이 몫, 2차 고임 kg, 초류 밸브, 고임 몫, 펌프 쪽 액 kg/h, 그림 프레임의 고임 몫]
+    # 그림은 마지막으로 그린 프레임의 고임 몫(c2.f)으로 그린다. 건너뛰기 중에는 프레임 사이(약 0.4 s)에 계산이 공정 수십 ~ 수백 s 앞서 가서 0.1 s 표본의 계산 몫과 그림이 어긋난다(v148 첫 시험: 어긋난 17표본이 모두 건너뛰기 중).
+    # 그래서 (1) 표본마다 그림 = 그 프레임 몫의 활꼴 식 ± 0.02(몫 > 0.002면 보임, 아니면 안 보임) (2) 보통 속도 표본(앞 표본과 공정 차 ≤ 10 s)에서 프레임 몫 = 계산 몫 ± 0.02.
+    T = "{DS3} 받는 탱크가 가득 차면 밖으로 넘치지 않고(넘침 그림 없음) 2차 응축기에 고인다 — 그림 액면 높이 몫 = 그 프레임 고임 몫의 활꼴 식 ± 0.02, 보통 속도에서 프레임 몫 = 계산 몫 ± 0.02, 다 차면 펌프 쪽 액(N15 · v148)".replace("{DS3}", DS3)
+    rows = [r for r in s if len(r) > 11 and r[11] is not None and (r[11] > 0.002 or (r[9] or 0) > 0.002)]
+    if not rows: add("X9", T, None, f"2차 고임이 생기지 않았거나 프레임 몫 기록이 없어 못 봄(마지막 {s[-1][7]} kg)", "–"); return
+    bad2 = [r for r in rows if (r[11] > 0.002 and (not r[5] or abs((r[6] or 0) - _segh(r[11])) > 0.02)) or (r[11] <= 0.002 and r[5])]
+    st = [s[i] for i in range(1, len(s)) if len(s[i]) > 11 and s[i][11] is not None and (s[i][9] or 0) > 0.002 and s[i][1] - s[i - 1][1] <= 10]
+    lag = [r for r in st if abs(r[11] - (r[9] or 0)) > 0.02]; pl = [r for r in s if len(r) > 10 and (r[10] or 0) > 0.5]
+    lv = sorted(set(round(r[11], 1) for r in rows if r[11] > 0.002))
+    pr = [g("새디자인 받는 탱크 고액위", k) for k in ("ds_l2", "ds_l3", "ds_l4")]; spl = any(("spill" in (((p or {}).get("s4") or {}).get("fore") or {})) or ("pud" in (((p or {}).get("s4") or {}).get("fore") or {})) for p in pr)
+    add("X9", T, not bad2 and len(st) >= 5 and not lag and bool(pl) and not spl,
+        f"고임 표본 {len(rows)}개 중 그림이 프레임 몫과 다른 표본 {len(bad2)}개(그린 몫 {lv}) · 보통 속도 표본 {len(st)}개 중 프레임 몫 ≠ 계산 몫(차 > 0.02) {len(lag)}개 · 고임 몫 {rows[0][9]} → {rows[-1][9]} · 펌프 쪽 액 본 표본 {len(pl)}개(마지막 {s[-1][10]} kg/h) · 받는 탱크 탐침 넘침 그림 {'있음' if spl else '없음'}",
+        "다른 표본 0 · 보통 속도 표본 ≥ 5 · 어긋남 0 · 펌프 쪽 액 있음 · 넘침 그림 없음")
+
+def _xd_neckpx(g, add):   # v148 Y31: 목관 끝 → 정제기 방울이 기본 시점에서 보이는가(사용자 11-28 "정제기쪽으로 컬럼하부배관에서 떨어지는 액이 표현안되어있네")
+    d = g("새디자인 목관 방울", "ds_neck")
+    if not d or d.get("none"): return
+    b0, a, b = _xpng("x_ds_neck_0.png"), _xpng("x_ds_neck_a.png"), _xpng("x_ds_neck_b.png"); cnt = []
+    for im in (a, b):
+        if not (b0 and im): cnt.append(None); continue
+        w, h = min(b0[0], im[0]), min(b0[1], im[1]); n = 0
+        for yy in range(h):
+            for xx in range(w):
+                c, c0 = _xpx(im, xx, yy), _xpx(b0, xx, yy)
+                if sum(abs(c[i] - c0[i]) for i in range(3)) > 40 and c[2] >= 110 and c[2] - c[0] >= 40: n += 1
+        cnt.append(n)
+    best = max([c for c in cnt if c is not None], default=None)
+    add("Y31", f"{DS3} 목관(컬럼 하부 배관) 끝에서 정제기로 떨어지는 액이 기본 시점에서 보인다(사용자 11-28) — 1.5 h · 컬럼 아래 액 > 0.05 kg/h일 때 노즐 아래 자리에서 방울을 숨긴 그림과 달라진 파란 화소 ≥ 8(두 장 중 하나). 방울 반지름은 화면 1.2 px 아래로 줄이지 않는다(표시 규칙)",
+        (d.get("Lkg") or 0) > 0.05 and best is not None and best >= 8, f"컬럼 아래 액 {d.get('Lkg')} kg/h · 떨어지는 방울 {d.get('drops')}개 · 노즐 자리 {d.get('pdn')} · 새 파란 화소 {cnt}(자른 자리 {d.get('crop')})", "≥ 8")
 
 def _xd_default(g, add):   # N16 · 와류(4단계 A17)
     st = g("새디자인 기본 표현", "ds_st")
@@ -1694,7 +1719,7 @@ def _xd_bubd(g, add):   # v144 Y25: 보기용 기포(사용자 11-26 '액 속 �
 def judge_ds(g, add):
     """새 디자인 판정 줄 — 장면마다 따로 판정하고, 판정 계산에서 오류가 나면 그 장면만 'X0' 줄로 남긴다."""
     import traceback
-    for nm, fn in (("끓기 시작", _xd_boil), ("김 진하기 규칙", _xd_n3), ("6 h 밸브", _xd_valve), ("U자 액봉", _xd_useal), ("U자 액봉 스팀 끔", _xd_usoff), ("티 고인 액", _xd_tee), ("둘러보기", _xd_walk), ("승온", _xd_warm), ("v142 오후", _xd_v142pm), ("흐름 잇기", _xd_net), ("흰빛", _xd_white), ("김 잇기", _xd_vnet), ("목관 끝 방울", _xd_drip), ("보기용 기포", _xd_bubd), ("1차 냉매 95도", _xd_c1hot), ("진공 펌프 정지", _xd_pstop), ("배치 끝", _xd_end), ("이상 상황", _xd_ab), ("범람", _xd_flood), ("받는 탱크 LT HH", _xd_lah), ("기본 표현", _xd_default)):
+    for nm, fn in (("끓기 시작", _xd_boil), ("김 진하기 규칙", _xd_n3), ("6 h 밸브", _xd_valve), ("U자 액봉", _xd_useal), ("U자 액봉 스팀 끔", _xd_usoff), ("티 고인 액", _xd_tee), ("둘러보기", _xd_walk), ("승온", _xd_warm), ("v142 오후", _xd_v142pm), ("흐름 잇기", _xd_net), ("흰빛", _xd_white), ("김 잇기", _xd_vnet), ("목관 끝 방울", _xd_drip), ("목관 방울 보임", _xd_neckpx), ("보기용 기포", _xd_bubd), ("1차 냉매 95도", _xd_c1hot), ("진공 펌프 정지", _xd_pstop), ("배치 끝", _xd_end), ("이상 상황", _xd_ab), ("범람", _xd_flood), ("받는 탱크 LT HH", _xd_lah), ("기본 표현", _xd_default)):
         try: fn(g, add)
         except Exception as e: add("X0", f"새 디자인 판정 계산 오류 — {nm}", False, f"{type(e).__name__}: {e} · {traceback.format_exc(limit=3)[-400:]}", "오류 0")
 # <<< 새 디자인 판정 끝
@@ -1718,6 +1743,9 @@ def static(html_path):
     GONE29 = ["hudRender", "fxFocusOf", "fx1Build", "liqBody()", "colorKey()", "lumpColorOld", "LPAT", "dsfStandR", "FX.vGlow", "FX.hotGlow", "VES.swirl", "VES.c1str", "DSF.ugD"]
     left29 = [w for w in GONE29 if w in hs]; keep29 = hs.count("if (g.trap) glPocket(g, p, 0, rg);")
     R.append({"id": "Y29", "name": "죽은 코드 지움(사용자 11-28 '죽은코드는 지워줘') — 늘 거짓 조건(false && … · … && false · if (false)) 0곳 · 지운 기능(위 알림 칩 · 마하수 칸 · 초킹 빛 · 액 몸통 색 · 색 범례 · 평면 단면 등) 이름 0곳 · 값은 안 쓰지만 유출관 가스 록 상태를 바꾸는 glPocket() 호출은 그대로 1곳", "ok": not dead29 and not left29 and keep29 == 1, "val": f"늘 거짓 조건 {len(dead29)}곳 · 지운 이름 남음 {left29 or '없음'} · glPocket 호출 {keep29}곳", "crit": "0곳 · 없음 · 1곳"})
+    # v148 Y30: 닫힌 받는 탱크(사용자 11-28) — 주석을 뺀 빌드(hs)에 넘침 계산 · 그림 0곳, 가득 참 → 2차 고임 → 펌프 쪽 계산 있음
+    left30 = {k: hs.count(k) for k in ("PR.spill", "p2-spill", "p2-pud", "fx-spill", "fx-pud", "FX.spill", "DSF.spill") if hs.count(k)}; have30 = {k: hs.count(k) for k in ("recvFull(", "PR.m2H", "c2Wet", "c2LiqSet(")}
+    R.append({"id": "Y30", "name": "닫힌 받는 탱크(사용자 11-28 '초류탱크가 넘치는게아니라 여긴리크가없어서 안넘침.. 2차콘덴서에 액이차고 펌프쪽으로') — 넘침 계산 · 그림(PR.spill · 넘침 줄기 · 웅덩이) 0곳, 가득 참 → 2차 응축기 고임 → 펌프 쪽 계산 · 그림 있음(동작은 X9 세 줄)", "ok": not left30 and all(v >= 2 for v in have30.values()), "val": f"넘침 남음 {left30 or '없음'} · 새 계산 {have30}", "crit": "넘침 0곳 · 새 계산 각 2곳 이상"})
     miss = [w for w in PID_WORDS if w not in h]
     R.append({"id": "M13", "name": "설비 설명 = P&ID 라인 번호·형식·연결(PCH-PID-H107)", "ok": not miss, "val": f"{len(PID_WORDS) - len(miss)}/{len(PID_WORDS)}개" + (" · 없음 " + ", ".join(miss) if miss else ""), "crit": "모두 있음"})
     a1 = 'anc ? 2 : S.p.type === "pbt" ? 4 : 3' in h; a2 = 'p.type === "anchor" ? 3 : 2' in h and "S.type === 3 ? 2 : 3" in h
