@@ -896,7 +896,7 @@ details.glref{margin:6px 0 4px}details.glref summary{cursor:pointer;font-size:12
   <header class="topbar">
     <div class="brand">
       <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L5.5 18a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3L14 9.5V3"/><path d="M7.5 15h9"/></svg></div>
-      <div><h1>정제 탱크 시뮬레이터<span class="ver" title="판 번호 · 빌드 시각(예전 판을 보고 있지 않은지 확인)">v148 · 12-01 07:42</span></h1><div class="sub">가상 정제 운전실 · 자켓 가열 → 충전 컬럼 → 응축 → 초류·본류</div></div>
+      <div><h1>정제 탱크 시뮬레이터<span class="ver" title="판 번호 · 빌드 시각(예전 판을 보고 있지 않은지 확인)">v149 · 12-02 00:30</span></h1><div class="sub">가상 정제 운전실 · 자켓 가열 → 충전 컬럼 → 응축 → 초류·본류</div></div>
     </div>
     <div class="status">
       <p class="phase" id="phase">계산 준비 중</p>
@@ -1172,7 +1172,7 @@ details.glref{margin:6px 0 4px}details.glref summary{cursor:pointer;font-size:12
         <label><input type="checkbox" id="tParticles" checked> 입자 궤적</label>
         <label><input type="checkbox" id="tSurface" checked> 액면</label>
         <label><input type="checkbox" id="tVapor" checked> 증기</label>
-        <label title="끓는 동안 자켓 벽 · 바닥에서 올라오는 기포와 액면 보글거림을 그린다. 계산 아님 — 진공에서는 액 무게 때문에 액면 1 mm 아래로는 끓지 않는다(끄면 계산대로 액면 근처 기포만)"><input type="checkbox" id="tBubDisp" checked> 기포(보기용)</label>
+        <label title="끓는 동안 자켓 벽 · 바닥에서 올라오는 기포와 액면 보글거림을 그린다. 기포 수 · 크기는 증발량에 비례한다(표시 규칙). 계산 아님 — 진공에서는 액 무게 때문에 액면 1 mm 아래로는 끓지 않는다(끄면 계산대로 액면 근처 기포만)"><input type="checkbox" id="tBubDisp" checked> 기포(보기용)</label>
       </div>
       <h3>계산</h3>
       <div class="row"><label for="grid">계산 정밀도 (탱크 내 유동 격자) <small>탱크 액을 나누는 격자 수 · 격자 볼츠만 유동 계산(CFD)은 탱크 안에만 적용 · 많을수록 정확하지만 느림</small></label>
@@ -3515,7 +3515,8 @@ function dsfBuildLiq(m) {
   M.bubble = M.bubble || (() => { const b = new THREE.MeshStandardMaterial({ color: 0xdff3fb, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.34, envMapIntensity: 1.6, depthWrite: false }); b.color.convertSRGBToLinear(); return b; })();
   M.puff = M.puff || new THREE.MeshBasicMaterial({ color: new THREE.Color(0xc9d0d6).convertSRGBToLinear(), transparent: true, opacity: 0.35, depthWrite: false });
   DSF.dropM = dsfInst(new THREE.SphereGeometry(1, 10, 8), M.liqDrop, 1100, 17); DSF.bubM = dsfInst(new THREE.SphereGeometry(1, 12, 10), M.bubble, 400, 16);
-  DSF.domeM = dsfInst(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.bubble, 60, 18); DSF.puffM = dsfInst(new THREE.SphereGeometry(1, 8, 6), M.puff, 120, 9);
+  M.froth = M.froth || (() => { const b = new THREE.MeshStandardMaterial({ color: 0xdfeef7, metalness: 0, roughness: 0.2, transparent: true, opacity: 0.55, envMapIntensity: 0.6, emissive: 0x6b97ad, depthWrite: false }); b.color.convertSRGBToLinear(); b.emissive.convertSRGBToLinear(); return b; })();   /* v149: 액면 기포(뚜껑) — 액 속 기포보다 희고 덜 비친다 */
+  DSF.domeM = dsfInst(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.froth, 320, 18); DSF.puffM = dsfInst(new THREE.SphereGeometry(1, 8, 6), M.puff, 120, 9);
   DSF.liqHex = -1; DSF.colAt = 0;   // 첫 걸음에 공용 재질(액 몸통 · 고임 · 방울 · 액면)도 지금 '액 색'으로 맞춘다(색을 바꾸면 장면을 다시 만들기 때문)
   DSF.dm = []; DSF.sp = []; DSF.wet = 0; DSF.mx = new THREE.Matrix4(); DSF.qq = new THREE.Quaternion(); DSF.vv = new THREE.Vector3(); DSF.ss = new THREE.Vector3(); DSF.dd = new THREE.Vector3(); DSF.UP = new THREE.Vector3(0, 1, 0); DSF.fp = [0, 0, 0];
 }
@@ -3536,6 +3537,7 @@ function dsfLiqFrame(dt) {
       const fr = k === "R" && FILL.R && FILL.R.ud != null ? FILL.R.ud : 0;   // U자 액봉 = 그림 실 루프 액 비(v135 X24 ①: FILL.R.ud — 그림 사슬이 U자에 닿은 뒤 계산을 따라잡는 값, 세 표현 같은 값. 전 v134: PR.sealM ÷ CUR.holdC 바로)
       if (f.plug && f.plug.L > 1e-5) { const vS = k === "P" && VLV.P !== false && cutState() === "none" ? L.len : DSF.vS ? DSF.vS[k] : null; if (vS != null) Bs.push([Math.max(0, vS - f.plug.L), vS, 1]); }   // 닫힌 밸브 앞에 모인 액(m)
       if (k === "C" && !(DSF.sU && DSF.sU.teeMs && DSF.sU.on)) for (const pq of f.pls || []) Bs.push([pq[0] * sc, pq[1] * sc, pq[2]]);   // 고인 C 관
+      if (f.eb) Bs.push([f.eb[0] > 1e-6 && DSF.vS && DSF.vS[k] != null ? DSF.vS[k] : f.eb[0] * sc, L.len, 1]);   /* v149: 끝 고임 — 가득 찬 받는 탱크로 가는 관은 액이 가득 고여 멈춰 있다(닫힌 밸브 뒤부터면 새 디자인 관 길의 밸브 자리에서) */
       if (Bs.length) { B0 = Math.min.apply(null, Bs.map((x) => x[0])); B1 = Math.max.apply(null, Bs.map((x) => x[1])); }
       { const ext = Math.max(0, A1 - A0) + Math.max(0, B1 - B0);   // X26(그대로): 흐르지 않는 관이 한 걸음에 크게 줄면 남아 있던 액을 지키고 꼬리부터 1.5 s에 걸쳐 흘려 뺀다
         if (!want) { if (!S.gh && S.dx != null && S.dx - ext > Math.max(L.len * dt / 1.2, 0.05 * L.len)) S.gh = { b0: S.d0, b1: S.d1 };
@@ -3660,19 +3662,23 @@ function dsfDrops(dt) {
   let nD = 0, nB = 0, nP = 0; const DM = DSF.dropM, BM = DSF.bubM, PM = DSF.puffM, nDm = DM.instanceMatrix.count, nBm = BM.instanceMatrix.count, nPm = PM.instanceMatrix.count;
   const drop = (x, y, z, vx, vy, vz, r) => { if (nD >= nDm) return; const sp = Math.hypot(vx, vy, vz), st = 1 + Math.min(2.6, sp * 1.1 / u); if (sp > 1e-4) { dd.set(vx / sp, vy / sp, vz / sp); qq.setFromUnitVectors(UP, dd); } else qq.set(0, 0, 0, 1); vv.set(x, y, z); ss.set(r / Math.sqrt(st) * 1.15, r * st, r / Math.sqrt(st) * 1.15); mx.compose(vv, qq, ss); DM.setMatrixAt(nD++, mx); };
   { const pos = dpGeo.attributes.position.array, n = Math.min(dpGeo.drawRange.count || 0, pos.length / 3), q = DSF.q, nk = !!DSF.nkOn, yb = q.colBase, xr = DSF.rn * 1.6; for (let i = 0; i < n; i++) { const y = pos[i * 3 + 1]; if (nk && y < yb && Math.abs(pos[i * 3] - DSF.xc) < xr) continue; if (DSF.KX != null && y > DSF.K0 - 1.05 * DSF.BH && y < DSF.K0 + DSF.LK + 1.3 * DSF.BH && Math.abs(pos[i * 3] - DSF.KX) < 1.08 * DSF.KR) continue;   /* 고침 10 ⑥ */ drop(pos[i * 3], y, pos[i * 3 + 2], 0, -0.35 * u, 0, 0.0032 * u); } }   /* v134: 목관 줄기가 있으면 목관 안 방울은 뺀다 */   // 지금 장면의 액 점(컬럼을 내려가는 액 · 응축 방울 · 응축기에서 떨어지는 방울 · 2차 응축기 바닥을 지나는 액)
+  const kBub = live && (P.vdot || 0) > 1 && $("tBubDisp") && $("tBubDisp").checked ? Math.min(1, P.vdot / 70) : 0;   /* v149: 보글거림 세기(증발량 ÷ 70 kg/h, 최대 1) */
   const rMin = dsfPxR(1.2);   /* v148: 목관 끝 · 충전층 받침 아래 방울은 화면 반지름 1.2 px 아래로 줄이지 않는다(표시 규칙 — 실제 2.8 mm는 기본 시점에서 1 px보다 작아 안 보였다, 사용자 11-28) */
   if (DSF.cdr) for (const d of DSF.cdr) drop(d.x, d.y, d.z, 0, -Math.max(0.05, d.v), 0, Math.max(0.0028 * u, rMin)); if (DSF.pdr && DSF.nkOn) for (let i = 0; i < DSF.pdr.length; i++) { const f = Math.max(0, Math.min(1, DSF.pdr[i])), r = Math.max(0.0028 * u, rMin) * (0.35 + 0.65 * Math.cbrt(f)), ag = i / DSF.pdr.length * Math.PI * 2 + 0.4; drop(DSF.xc + DSF.pdx * Math.cos(ag), DSF.pdy - r, DSF.pdx * Math.sin(ag), 0, 0, 0, r); }   /* v144: 노즐 끝에 맺혀 자라는 방울 */   /* v137: 목관 노즐 끝 · 충전층 받침 아래 방울 */
   for (const p of FXP) {
     if (p.kind === "spl" || p.kind === "drip") drop(p.x, p.y, p.z, p.vx || 0, p.vy || 0, p.vz || 0, 0.0028 * u);
     else if (p.kind === "ent" && FX.entPath) { fxAlong(FX.entPath, p.s, DSF.fp); drop(DSF.fp[0], DSF.fp[1], DSF.fp[2], 0, 0.5 * u, 0, 0.0026 * u); }
-    else if ((p.kind === "bub" || p.kind === "bubS" || p.kind === "fb") && nB < nBm) { const r = (p.kind === "fb" ? 0.0045 : 0.0035) * u; vv.set(p.x, p.y, p.z); qq.set(0, 0, 0, 1); ss.set(r, r * 1.18, r); mx.compose(vv, qq, ss); BM.setMatrixAt(nB++, mx); }
+    else if ((p.kind === "bub" || p.kind === "bubS" || p.kind === "fb") && nB < nBm) { const r = (p.kind === "fb" ? 0.0045 : 0.0035 * (1 + 0.8 * kBub)) * u;   /* v149: 액 속 기포도 세기에 따라 커진다(3.5 → 6.3 mm, 표시 규칙) */ vv.set(p.x, p.y, p.z); qq.set(0, 0, 0, 1); ss.set(r, r * 1.18, r); mx.compose(vv, qq, ss); BM.setMatrixAt(nB++, mx); }
     else if ((p.kind === "pump" || p.kind === "air" || p.kind === "rel") && nP < nPm) { const a = Math.max(0, Math.min(1, p.life || 0)), r = (p.kind === "rel" ? 0.012 : 0.008) * u * (1.6 - 0.6 * a); vv.set(p.x, p.y, p.z); qq.set(0, 0, 0, 1); ss.set(r, r, r); mx.compose(vv, qq, ss); PM.setMatrixAt(nP++, mx); } }
   // 액면에서 터지는 기포 뚜껑: 지금 장면의 액면 끓음 기포와 같은 빈도 규칙(초당 12 + 증발/3, 최대 80)의 1/4. 터지면 물결 · 튀는 방울 두 개 — 표시 규칙
-  { const S = DS.ves.still, boil = live && P.vdot > 1 && S && S.on && !!($("tVapor") && $("tVapor").checked); DSF.dmAcc = (DSF.dmAcc || 0) + (boil ? ($("tBubDisp") && $("tBubDisp").checked ? Math.min(260, 40 + P.vdot * 9) : Math.min(80, 12 + P.vdot / 3)) * 0.25 * dt : 0);   /* v144: 보기용 기포가 켜져 있으면 액면 증발 기포(가벼운 계산 규칙 40 + 9 × kg/h)의 1/4 — 사용자 11-26 '액 속 기포도'(계산 아님) */ if (DSF.dmAcc > 3) DSF.dmAcc = 3;
-    while (DSF.dmAcc >= 1 && DSF.dm.length < DSF.domeM.instanceMatrix.count) { DSF.dmAcc -= 1; const rr = S.rs * 0.92 * Math.sqrt(Math.random()), ag = Math.random() * 6.283; DSF.dm.push({ x: rr * Math.cos(ag), z: rr * Math.sin(ag), r: (0.004 + 0.006 * Math.random()) * u, t: 0, life: 0.22 + Math.random() * 0.18 }); }
-    let n = 0, ri = DSF.ri || 0; for (let i = DSF.dm.length - 1; i >= 0; i--) { const d = DSF.dm[i]; d.t += dt; if (d.t >= d.life || !S) { DSF.dm.splice(i, 1); if (S) { const un = S.sm.uniforms; un.uRip.value[ri].set(d.x, -d.z, DS.t); ri = (ri + 1) % 4; for (let k = 0; k < 2; k++) { const a = Math.random() * 6.283, sp = (0.1 + Math.random() * 0.22) * u; DSF.sp.push({ x: d.x, y: S.level + 0.004 * u, z: d.z, vx: Math.cos(a) * sp, vy: (0.45 + Math.random() * 0.55) * u, vz: Math.sin(a) * sp * 0.6, y0: S.level }); } } continue; }
+  { const S = DS.ves.still, boil = live && P.vdot > 1 && S && S.on && !!($("tVapor") && $("tVapor").checked); const bd = !!($("tBubDisp") && $("tBubDisp").checked), kB = boil && bd ? Math.min(1, P.vdot / 70) : 0, nT = boil && bd ? Math.min(DSF.domeM.instanceMatrix.count, Math.round(50 + 2 * P.vdot)) : 0, pS = bd ? Math.min(1, 27 / Math.max(1, nT)) : 1;
+    /* v149: 보기용 기포가 켜져 있으면 액면 기포 수 = 50 + 2 × 증발량(kg/h)개(상한 320) · 반지름 (5 ~ 12 mm) × (1 + 1.3 × 세기) · 세기 = 증발량 ÷ 70(최대 1). 스팀 100 %(증발 약 70 kg/h)에서 액면의 절반쯤을 덮는다 — 표시 규칙(계산 아님).
+       사용자 12-01 "액면에 보글거리는게 안느껴짐 스팀100%햇음에도". 전(v144): 초당 (40 + 9 × kg/h) ÷ 4개(상한 65) · 반지름 4 ~ 10 mm · 수명 0.3 s — 한 번에 20개 남짓이라 액면의 1 %도 못 덮었다. 꺼 두면 전과 같다 */
+    DSF.dmAcc = (DSF.dmAcc || 0) + (boil ? (bd ? Math.max(0, nT - DSF.dm.length) * 6 : Math.min(80, 12 + P.vdot / 3) * 0.25) * dt : 0);   /* v144: 보기용 기포가 켜져 있으면 액면 증발 기포(가벼운 계산 규칙 40 + 9 × kg/h)의 1/4 — 사용자 11-26 '액 속 기포도'(계산 아님) */ if (DSF.dmAcc > 14) DSF.dmAcc = 14;
+    while (DSF.dmAcc >= 1 && DSF.dm.length < DSF.domeM.instanceMatrix.count) { DSF.dmAcc -= 1; const rr = S.rs * 0.92 * Math.sqrt(Math.random()), ag = Math.random() * 6.283; DSF.dm.push({ x: rr * Math.cos(ag), z: rr * Math.sin(ag), r: (bd ? (0.005 + 0.007 * Math.random()) * (1 + 1.3 * kB) : 0.004 + 0.006 * Math.random()) * u, t: 0, life: bd ? (0.35 + 0.5 * Math.random()) * (1 + 0.4 * kB) : 0.22 + Math.random() * 0.18 }); }
+    let n = 0, ri = DSF.ri || 0; for (let i = DSF.dm.length - 1; i >= 0; i--) { const d = DSF.dm[i]; d.t += dt; if (d.t >= d.life || !S) { DSF.dm.splice(i, 1); if (S) { const un = S.sm.uniforms; un.uRip.value[ri].set(d.x, -d.z, DS.t); ri = (ri + 1) % 4; for (let k = 0; k < 2; k++) { if (Math.random() > pS) continue;   /* v149: 기포가 많을 때는 튀는 방울을 일부만(초당 수십 개) */ const a = Math.random() * 6.283, sp = (0.1 + Math.random() * 0.22) * u; DSF.sp.push({ x: d.x, y: S.level + 0.004 * u, z: d.z, vx: Math.cos(a) * sp, vy: (0.45 + Math.random() * 0.55) * (1 + 0.5 * kB) * u, vz: Math.sin(a) * sp * 0.6, y0: S.level }); } } continue; }
       const g = Math.min(1, d.t / 0.08); vv.set(d.x, S.level, d.z); qq.set(0, 0, 0, 1); ss.set(d.r * g, d.r * g * 0.8, d.r * g); mx.compose(vv, qq, ss); DSF.domeM.setMatrixAt(n++, mx); }
-    DSF.ri = ri; DSF.domeM.count = n; DSF.domeM.instanceMatrix.needsUpdate = true; if (S) S.sm.uniforms.uBoil.value = boil ? Math.min(0.4, 0.05 + P.vdot / 50) : 0; }
+    DSF.ri = ri; DSF.domeM.count = n; DSF.domeM.instanceMatrix.needsUpdate = true; if (S) S.sm.uniforms.uBoil.value = boil ? Math.min(bd ? 1.1 : 0.4, 0.05 + P.vdot / 50) : 0; DSF.pr.boil = { n: n, nT: nT, kB: +kB.toFixed(3), rs: S ? +S.rs.toFixed(4) : 0, cov: S && S.rs > 0 ? +(DSF.dm.reduce((a9, d9) => a9 + d9.r * d9.r, 0) / (S.rs * S.rs)).toFixed(4) : 0, uBoil: S ? +S.sm.uniforms.uBoil.value.toFixed(3) : 0 }; }   /* v149: 출렁임 상한 0.4 → 1.1(보기용 기포가 켜져 있을 때) · 점검용 기록(개수 · 덮는 몫 = Σr² ÷ 액면 반지름²) */
   for (let i = DSF.sp.length - 1; i >= 0; i--) { const p = DSF.sp[i]; p.vy -= 5.2 * u * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < p.y0 && p.vy < 0) { DSF.sp.splice(i, 1); continue; } drop(p.x, p.y, p.z, p.vx, p.vy, p.vz, 0.0025 * u); }
   DM.count = nD; DM.instanceMatrix.needsUpdate = true; BM.count = nB; BM.instanceMatrix.needsUpdate = true; PM.count = nP; PM.instanceMatrix.needsUpdate = true;
   DSF.pr.parts = { drops: nD, vpDrops: Math.min(dpGeo.drawRange.count || 0, 99999), bubbles: nB, domes: DSF.domeM.count, puffs: nP };
@@ -4474,7 +4480,7 @@ const fxAcc = {};
 const BUBN = 400, bubPos = new Float32Array(BUBN * 3), bubGeo = new THREE.BufferGeometry(); bubGeo.setAttribute("position", new THREE.BufferAttribute(bubPos, 3));
 const bubTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d"); g.strokeStyle = "rgba(255,255,255,0.95)"; g.lineWidth = 3; g.beginPath(); g.arc(16, 16, 11, 0, Math.PI * 2); g.stroke(); g.fillStyle = "rgba(255,255,255,0.18)"; g.fill(); g.fillStyle = "rgba(255,255,255,0.9)"; g.beginPath(); g.arc(12, 11, 3, 0, Math.PI * 2); g.fill(); return new THREE.CanvasTexture(c); })();
 const bubMat = new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, map: bubTex, transparent: true, depthWrite: false, alphaTest: 0.05, color: 0xf2f8ff });
-const bubPts = new THREE.Points(bubGeo, bubMat); bubPts.frustumCulled = false; bubPts.renderOrder = 10; world.add(bubPts);
+window.__bubSize = () => bubMat.size;   /* v149: 점검용(가벼움 기포 점 크기) */ const bubPts = new THREE.Points(bubGeo, bubMat); bubPts.frustumCulled = false; bubPts.renderOrder = 10; world.add(bubPts);
 function fxEmit(kind, rate, dt, make) { fxAcc[kind] = (fxAcc[kind] || 0) + rate * dt * (typeof FX_SCALE === "number" ? FX_SCALE : 1); while (fxAcc[kind] >= 1 && FXP.length < FXN) { fxAcc[kind] -= 1; const p = make(); if (p) { p.kind = kind; FXP.push(p); } } if (fxAcc[kind] > 3) fxAcc[kind] = 3; }
 const fxPath = (pts) => { const segs = []; let L = 0; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); segs.push({ a, b, l, s0: L }); L += l; } return { segs, L }; };
 function fxAlong(path, s, out) { for (const g of path.segs) if (s <= g.s0 + g.l || g === path.segs[path.segs.length - 1]) { const f = g.l > 0 ? Math.min(1, Math.max(0, (s - g.s0) / g.l)) : 0; out[0] = g.a[0] + (g.b[0] - g.a[0]) * f; out[1] = g.a[1] + (g.b[1] - g.a[1]) * f; out[2] = g.a[2] + (g.b[2] - g.a[2]) * f; return out; } return out; }
@@ -4594,7 +4600,7 @@ function fxUpdate(dtReal) {
     fxPos[n * 3] = x; fxPos[n * 3 + 1] = y; fxPos[n * 3 + 2] = z; fxCol[n * 3] = _fxc.r; fxCol[n * 3 + 1] = _fxc.g; fxCol[n * 3 + 2] = _fxc.b; n++;
   }
   fxGeo.setDrawRange(0, n); fxGeo.attributes.position.needsUpdate = true; fxGeo.attributes.color.needsUpdate = true;
-  bubGeo.setDrawRange(0, nb); bubGeo.attributes.position.needsUpdate = true;
+  bubGeo.setDrawRange(0, nb); bubGeo.attributes.position.needsUpdate = true; { const k9 = PR && !PR.stopped && (PR.vdot || 0) > 1 && $("tBubDisp") && $("tBubDisp").checked ? Math.min(1, PR.vdot / 70) : 0, sz9 = 3 + 2.5 * k9; if (Math.abs(bubMat.size - sz9) > 0.05) bubMat.size = sz9; }   /* v149: 가벼움 기포 점도 세기에 따라 커진다(3 → 5.5 px, 표시 규칙) */
 }
 // 액 입자 색 덧칠: 한계 온도를 넘은 칸은 붉게(열안정성), 잔류분이 진해지면 갈색 쪽으로
 function fxTintParticle(x, y, z, c) {
@@ -4689,6 +4695,8 @@ function updateFlowVis() {
   { const ovq = PR ? PR.ovKg || 0 : 0; if (ovq > 1) { on.T2 = !!on.V; on.L2 = on.T2; absq.T2 = Math.max(absq.T2 || 0, ovq); absq.L2 = Math.max(absq.L2 || 0, ovq); FLOWQ.T2 = absq.T2; FLOWQ.L2 = absq.L2; share.T2 = 1; share.L2 = 1; } if (FILL.T2) fillLook(FILL.T2, !(ovq > 1)); }
   { const pl = PR ? PR.pumpLiqKg || 0 : 0; if (pl > 0.5) { on.S = !!on.V; absq.S = Math.max(absq.S || 0, pl); FLOWQ.S = absq.S; share.S = 1; } if (FILL.S) fillLook(FILL.S, !(pl > 0.5)); }   /* v133 X3: 진공펌프 쪽으로 넘어가는 액(계산 PR.pumpLiqKg > 0.5 kg/h) — 진공 라인을 액 모양으로 */   // v95: 넘치는 액   // v81: 0.3 kg/h 미만은 표시 없음
   { const cs = cutState(), fD = VLV.F && VLV.P && (cs === "fore" || cs === "both") ? (cs === "both" ? 0.5 : 1) : 0; absq.FL = (absq.F || 0) * fD + (on.L2 ? absq.L2 || 0 : 0); FLOWQ.FL = absq.FL; on.FL = (!!on.F && full("F")) || (!!on.L2 && full("L2")); }   // v82: F 밸브 뒤 공통 구간 = 초류 또는 2차 응축액
+  { const B9 = recvBlk();   /* v149: 가득 찬 받는 탱크 = 막힌 끝 — 그 탱크로 가는 관의 흐름 표시를 끈다(관 속 액은 fillPools의 끝 고임으로 남는다). 계산은 v148 그대로: 못 들어간 액은 2차 응축기 동체 · 1차 응축기 고임 */
+    if (B9.FL) { on.FL = false; on.L2 = false; absq.FL = 0; FLOWQ.FL = 0; } if (B9.F) on.F = false; if (B9.M) on.M = false; if (B9.P) on.P = false; }
   { const hC = CUR ? CUR.holdC || 0 : 0; VF.holdFrac = hC > 1e-6 && PR ? Math.min(1, (PR.sealM || 0) / hC) : 1;   /* v86: 실 루프가 있을 때만 */ if (on.C && full("C") && VF.holdFrac < 0.999 && VLV.R) on.R = true; }   /* v135 X24 ①: 응축액 관이 다 찬 뒤(그림 사슬) */   // v86: 홀드업이 차는 동안 C → 환류 관이 차오른다
   const closed = { J: !VLV.J, V: !VLV.V, C: !VLV.V, R: !VLV.R || !VLV.V, RD: !VLV.R || !VLV.V, P: !VLV.P || !VLV.V, F: !VLV.F || !VLV.P, M: !VLV.M || !VLV.P, T2: !VLV.V, L2: !VLV.C2, S: !VLV.S, W1: !VLV.C1, W2: !VLV.C2 };
   closed.FL = false; ISOFLOW = { on, closed, share };
@@ -4845,6 +4853,25 @@ function fillFilmU(k) {   /* v136 A: 관 속 액 앞머리 빠르기 m/s(액막 
   const mx = PR.mix, rho = mx && mx.rho > 0 ? mx.rho : 900, mu = mx && mx.mu > 0 ? mx.mu : 5e-4, D = Math.max(0.002, ((k === "C" || k === "L2" ? CUR.DpipeC : k === "R" ? CUR.DpipeR : CUR.DpipeP) || 25) / 1000),
     G = q / 3600 / (Math.PI * D), dl = Math.cbrt(3 * mu * G / (rho * rho * 9.81)); return G / (rho * Math.max(1e-9, dl)); }
 function fillQ(k) { return !PR ? 0 : k === "C" ? (PR.Rkg || 0) + (PR.Dkg || 0) : k === "R" ? PR.Rkg || 0 : k === "P" ? PR.Dkg || 0 : FLOWQ[k] || 0; }
+/* v149: 막힌 끝 — 가득 찬 받는 탱크(닫힌 진공 용기)는 더 받지 못한다(계산 v148: recvFull — 유출이 멈추고, 넘는 몫은 초류 → 2차 응축기 동체 · 본류 → 1차 응축기 고임).
+   그 탱크로 가는 관(탱크 입구 FL · 2차 응축액 L2 · 열린 초류 F · 열린 본류 M · 그 탱크만 받는 유출 P)은 흐름 표시가 멈추고, 관 속에는 액이 가득 고여 있다(끝 고임).
+   관 부피는 계산에 없어, 탱크가 가득 찬 걸음에 관도 찬 것으로 그린다(표시 규칙). 사용자 12-01 "초류 105.4kg에서 인터락되는데 액은계속떨어지는걸로표현되네 현실적으로 표현해야한다니까? 모든상황에서" */
+function recvBlk() {
+  const o = { FL: false, L2: false, F: false, M: false, P: false }; if (!PR || !PR.ves) return o;
+  const bF = recvFull("fore"), bM = recvFull("main"), cs = cutState();
+  o.FL = bF; o.L2 = bF; o.F = bF && VLV.F !== false; o.M = bM && VLV.M !== false;
+  o.P = VLV.P !== false && (cs === "fore" ? bF : cs === "main" ? bM : cs === "both" ? bF && bM : false); return o; }
+function endHold(k, f) {   /* 끝 고임 구간 [시작, 끝, 1](지금 장면 길이) 또는 null. f.ebL = 한 번 고이면 탱크에 자리가 날 때까지 남는다(끓음이 멈춰도 갈 곳이 없다) */
+  if (!(k === "FL" || k === "L2" || k === "F" || k === "M" || k === "P") || !PR || !PR.ves || !f || !(f.Ltot > 0)) return null;
+  const bF = recvFull("fore"), bM = recvFull("main"); if (!bF && !bM) { f.ebL = false; return null; }
+  const B = recvBlk(), liq = (kk) => { const g = FILL[kk]; return !!g && (g.head > g.tail + 1e-6 || !!g.ebL); }, cond = !PR.stopped && (PR.vdot || 0) > 1 && !!(FILL.C && FILL.C.full); let iv = null;
+  if (k === "FL") { if (bF) iv = [0, f.Ltot, 1]; }
+  else if (k === "L2") { const q2 = Math.max((PR.vdot || 0) * (PR.fr ? PR.fr.n2 || 0 : 0), PR.ovKg || 0); if (bF && (f.ebL || q2 >= 1 || (PR.m2H || 0) > 0.05 || liq("L2"))) iv = [0, f.Ltot, 1]; }   /* 2차 응축액이 오거나(1 kg/h부터 그린다) 동체에 고인 액이 있을 때 */
+  else if (k === "F") { if (B.F) { if (VLV.P !== false && (f.ebL || liq("F") || liq("P") || cond)) iv = [0, f.Ltot, 1]; }
+    else if (bF && VLV.F === false && f.sV > 0 && f.sV < f.Ltot - 1e-6 && FILL.L2 && FILL.L2.ebL) iv = [f.sV, f.Ltot, 1]; }   /* 닫힌 XV-H074 뒤(합류 티 쪽)는 2차 응축액 관과 이어져 함께 찬다 */
+  else if (k === "M") { if (B.M && VLV.P !== false && (f.ebL || liq("M") || liq("P") || cond)) iv = [0, f.Ltot, 1]; }
+  else if (k === "P") { if (B.P && (f.ebL || liq("P") || cond)) iv = [0, f.Ltot, 1]; }
+  f.ebL = !!iv; return iv; }
 function fillPools(k, f, dP) {   /* v134: 관 속 고인 액 구간들 [시작, 끝, 단면 몫](지금 장면 길이) — 계산값으로. dP = 이번 걸음 공정 시간(s) */
   const out = []; if (!PR || !CUR || !f) { if (f) f.plug = null; return out; }
   if (k === "R") { const U = f.ug || (f.ug = uGeo(f)), fr = CUR.holdC > 1e-6 ? Math.min(1, (PR.sealM || 0) / CUR.holdC) : 0, f0 = f.uf == null ? fr : f.uf;   // U자 액봉
@@ -4867,6 +4894,7 @@ function fillPools(k, f, dP) {   /* v134: 관 속 고인 액 구간들 [시작, 
       f.plug.L = Math.min(sV, f.plug.L + qin / 3600 / rho / A * Math.max(0, dP || 0)); f.plug.qin = qin; f.plug.v = qin / 3600 / rho / A;
       if (f.plug.L > 1e-5) out.push([Math.max(0, sV - f.plug.L), sV, 1]); }
     else if (f.plug) f.plug = null; }
+  { const e9 = endHold(k, f); f.eb = e9; if (e9) out.push(e9); }   /* v149: 끝 고임(가득 찬 받는 탱크로 가는 관) */
   if (k === "C" && !PR.stopped) { if ((PR.hC1 || 0) > 0.001) out.push([0, f.Ltot, 1]); else if ((PR.cPipeFrac || 0) > 0.002) out.push([f.Ltot * (1 - PR.cPipeFrac), f.Ltot, 1]); }   // 응축기 · 분배기 위로 고임
   return out; }
 function noInnerShadow(grp, m) {   /* v136 G: 정제기 안에 다 들어 있는 물체(교반 축 · 날개 · 안쪽 관 등)는 그림자를 드리우지 않는다 — 탱크 밖에서는 보이지 않는 물체 */
@@ -4891,7 +4919,7 @@ function stepFill(dt) {
     else { f.ph = 0; f.pf = 0; f.reached = false;   /* v130: 흐름이 멈춘 관 — 닫힌 밸브 앞 · U자 액봉 · 갈 곳 없는 관의 액은 남고, 나머지는 관 끝으로 흘러 나가며 빈다 */
       if ((k === "RD" && FILL.R && FILL.R.out) || (k === "FL" && FILL.F && FILL.F.out)) { f.held = false; f.out = f.head >= f.Ltot - eps; }   // 위 관이 아직 흘려 보내는 중: 그대로 이어진다
       else if (f.head > 0 || (f.pls && f.pls.length)) {
-        const pls = f.pls || [], hk = pls.length ? Math.max.apply(null, pls.map((x) => x[1])) : 0; if (hk > f.head) f.head = hk;   /* v134: 남는 것 = 고인 액 구간들(계산값) — 그 끝(hk)까지 남고, 그 뒤는 흘러 나간다(전 v130: 관 시작 ~ 닫힌 밸브 · U자 끝까지 가득) */
+        const pls = f.pls || [], hk = pls.length ? Math.max.apply(null, pls.map((x) => x[1])) : 0; if (hk > f.head) { if (f.eb && !(f.head > f.tail + eps) && !f.dr) f.dr = { t: hk, L0: null };   /* v149: 빈 관에 끝 고임이 생길 때 그 앞 구간(닫힌 밸브 앞)을 액으로 치지 않는다 — 꼬리를 고임 끝에 둔다 */ f.head = hk; }   /* v134: 남는 것 = 고인 액 구간들(계산값) — 그 끝(hk)까지 남고, 그 뒤는 흘러 나간다(전 v130: 관 시작 ~ 닫힌 밸브 · U자 끝까지 가득) */
         if (!f.dr) f.dr = { t: f.tail, L0: null }; const D = f.dr; /* v135: 남겨 두던 구간 기록(D.hk)으로 꼬리를 옮기지 않는다 — 고인 액은 f.pls */   /* v133 X26: 남겨 두던 구간이 줄면(닫혔던 밸브를 다시 엶) 그 액은 꼬리부터 흘러 나간다(전: 빠지는 꼬리가 이미 끝에 있어 한 걸음에 관이 비었다) */ D.hk = hk; D.t = Math.max(D.t, f.tail); if (D.L0 == null) D.L0 = Math.max(1e-6, f.Ltot - D.t);   /* v135: 빠짐은 관 시작(꼬리)부터(전: 고인 액 끝 hk부터) */ const advD = Math.min(adv * 0.35, D.L0 * dt / 1.5);   // 빠지는 속도 = 차는 속도의 0.35배, 짧은 토막도 화면 1.5초 넘게 걸리게(표시 규칙)
         if (D.t < f.head - eps) { if (k !== "R" && FILL_KIND[k] === "liq" && f.head < f.Ltot - eps) f.head = Math.min(f.Ltot, f.head + advD);   // 끝에 못 닿은 액은 그대로 흘러 내려간다
           D.t = Math.min(f.head, D.t + advD); }
@@ -5671,7 +5699,7 @@ function updateReceiver() {
       liq.geometry.dispose(); liq.geometry = new THREE.LatheGeometry(pts, 40); liq.userData.lv = lv; }
     const h = Math.max(0.0005, Math.min(yTop, lv) - yRv);
     if (sg) { sg.scale.y = h; sg.position.y = yRv + 0.001 + h / 2; sg.visible = liq.visible && lv > yRv; }
-    const st = VES[key + "Stream"], fr = PR && PR.fr ? PR.fr : null, flowing = key === "fore" ? !!(FILL.FL ? FILL.FL.full : (FILL.F && FILL.F.full) || (FILL.L2 && FILL.L2.full))   /* v93: 가는 흐름도 떨어진다(방울로) */ : !!(FILL.M && FILL.M.full);   /* v82: 초류 탱크 입구 하나 */   // 그 탱크로 오는 관이 끝까지 찼을 때(빠지는 동안도)
+    const st = VES[key + "Stream"], fr = PR && PR.fr ? PR.fr : null, flowing = recvFull(key) ? false   /* v149: 가득 찬 탱크로는 떨어지지 않는다(막힌 끝) */ : key === "fore" ? !!(FILL.FL ? FILL.FL.full : (FILL.F && FILL.F.full) || (FILL.L2 && FILL.L2.full))   /* v93: 가는 흐름도 떨어진다(방울로) */ : !!(FILL.M && FILL.M.full);   /* v82: 초류 탱크 입구 하나 */   // 그 탱크로 오는 관이 끝까지 찼을 때(빠지는 동안도)
     if (st) { const top = yTop + hd - 0.012 * t, bot = liq.visible ? lv : yRv - hd; st.visible = flowing && top > bot; if (st.visible) { st.scale.y = top - bot; st.position.y = (top + bot) / 2; const wq = key === "fore" ? (FLOWQ.FL || 0) : (FLOWQ.M || 0) * (cutState() === "both" ? 0.5 : 1); st.scale.x = st.scale.z = jetW(wq, top - bot, 0.35 * PIPE_R * t); } }   /* v95 */
   }
   { const st = VES.colStream, fr = PR && PR.fr;   // 컬럼에서 돌아오는 액(환류·예열 응축·벽 응축)이 있으면 노즐에서 액면까지 물줄기
@@ -7098,7 +7126,7 @@ function renderResults() {
   else html += card("열매체 출구 온도", (PR.ThmOut != null ? fmt(PR.ThmOut) : "–") + "<small>℃</small>", `입구 ${p.Tj}℃ · 유량 ${p.mHm} kg/h · ΔT ${fmt(PR.ThmOut != null ? p.Tj - PR.ThmOut : 0, 1)} K`);
   html += card("증기량 (탱크 → 컬럼)", fmt(PR.vdot, 0) + "<small>kg/h</small>", boiling ? `컬럼 증기 ${fmt(PR.uV, 2)} m/s · F-인자 ${fmt(PR.Ff, 2)} / 범람 한계 ${fmt(PR.Fcap || 2.5, 2)} (환류 액 부하 반영)` : PR.stopped ? "가열 정지" : "비등 전", boiling && PR.Ff > 0.8 * (PR.Fcap || 2.5));
   html += card("환류 유량", fmt(refluxNow(), 0) + "<small>kg/h</small>", VLV.R ? `분배기 → 탑정 실제 환류${(PR.backKg || 0) >= 1 ? ` (컬럼 안 예열·벽 응축 ${fmt(PR.backKg, 0)} kg/h는 따로)` : ""} · 설정 환류비 ${p.Rr} → 컬럼 기준 실제 ${PR.Rcol >= 1000 ? "∞" : fmt(PR.Rcol, 2)} (과냉 +${fmt((PR.subR || 0) * 100, 0)}% · 컬럼 열손실 응축 ${fmt(PR.Lcol, 1)} kg/h)` : "환류 밸브 닫힘", boiling && refluxNow() > 0);
-  html += card("유출(제품) 유량", fmt(PR.Dkg, 0) + "<small>kg/h</small>", `${cs === "none" ? "유출 없음(전량 환류)" : cutName + "로"} · 2차 응축기에서 ${fmt(PR.m2kg, 1)} kg/h 추가 유입`, boiling && PR.Dkg > 0);
+  html += card("유출(제품) 유량", fmt(PR.Dkg, 0) + "<small>kg/h</small>", `${cs === "none" ? "유출 없음(전량 환류)" : recvBlk().P ? (cs === "both" ? "초류·본류" : cutName) + " 탱크 가득 참 · 유출 멈춤" : cutName + "로"} · ${recvFull("fore") ? `2차 응축액 ${fmt(PR.m2kg, 1)} kg/h는 2차 응축기에 고임` : `2차 응축기에서 ${fmt(PR.m2kg, 1)} kg/h 추가 유입`}`, boiling && PR.Dkg > 0);
   { const dP = p.P < 10 ? 2 : p.P < 100 ? 1 : 0;
     html += card("압력", fmt(PR.Pstill, dP) + "<small>mmHg 탱크</small>", `진공펌프 측 ${fmt(PR.Ppump, dP)} (설정 ${p.P}${PR.Pult > p.P * 1.05 ? `, 리크로 ${fmt(PR.Pult, dP)}까지만` : ""}) · 배관 +${fmt(PR.dpPipeC, dP + 1)} · 충전층 +${fmt(PR.dpPackC, dP + 1)}${PR.Pseal > 0.02 * Math.max(1, PR.Pstill) ? ` · 밀폐로 +${fmt(PR.Pseal, dP)}` : ""}${PR.choked ? ` · 배관 출구 초킹(출구 ${fmt(PR.Pexit, dP)} mmHg, 음속)` : ""}${PR.compr > 0.1 ? " · 차압이 압력의 " + fmt(PR.compr * 100, 0) + "%라 압축성(P₁²−P₂²)으로 합산" : ""} · 배기 시정수 ${fmt(PR.tauP, 0)} s`, PR.Pseal > 0.05 * Math.max(1, PR.Pstill) || PR.compr > 0.3 || !!PR.choked); }
   flow1D(p);
@@ -7109,8 +7137,8 @@ function renderResults() {
   html += card("남은 액 (탱크)", fmt(PR.m, 0) + "<small>kg</small>", `${fmt(PR.V * 1000, 0)} L · 높이 ${fmt(PR.h * 1000, 0)} mm · A ${fmt(PR.wA * 100, 1)} wt%${PR.wC > 0.0005 ? ` · 잔류분 C ${fmt(PR.wC * 100, 1)} wt%` : ""}`);
   { const held = (PR.mHeld || 0) + (PR.mHeldC || 0) + (PR.mC1 || 0), sp = PR.m2H || 0, dm = PR.m0 - PR.m, sum = fm + mm + held + (PR.lost || 0) + sp;
     html += card("무게 수지", "−" + fmt(dm, dm < 10 ? 1 : 0) + "<small>kg 정제기</small>", `= 초류 ${fmt(fm, 1)} + 본류 ${fmt(mm, 1)} + 컬럼·응축기 홀드업 ${fmt(held, 1)} + 진공 손실 ${fmt(PR.lost || 0, 2)}${sp > 0.01 ? ` + 2차 응축기 고임 ${fmt(sp, 1)}` : ""} kg (차이 ${fmt(dm - sum, 2)})`); }
-  html += card("초류 탱크", fmt(fm, fm < 10 ? 1 : 0) + "<small>kg</small>", fm > 0 ? `A ${fmt(wAf * 100, 1)} wt% · B ${fmt((1 - wAf) * 100, 1)} wt%${VLV.F ? " · 회수 중" : ""}` : "아직 없음", VLV.F && boiling);
-  html += card("본류 탱크 (제품)", fmt(mm, mm < 10 ? 1 : 0) + "<small>kg</small>", mm > 0 ? `B 순도 ${fmt(wBm * 100, 2)} wt% · A ${fmt((1 - wBm) * 100, 2)} wt%${VLV.M ? " · 회수 중" : ""}` : (PR.tSwitch == null ? "대기 (지금은 초류 회수 중)" : "전환됨 · 아직 없음"), VLV.M && boiling);
+  html += card("초류 탱크", fmt(fm, fm < 10 ? 1 : 0) + "<small>kg</small>", fm > 0 ? `A ${fmt(wAf * 100, 1)} wt% · B ${fmt((1 - wAf) * 100, 1)} wt%${recvFull("fore") ? " · 가득 참(더 받지 못함)" : VLV.F ? " · 회수 중" : ""}` : "아직 없음", VLV.F && boiling);
+  html += card("본류 탱크 (제품)", fmt(mm, mm < 10 ? 1 : 0) + "<small>kg</small>", mm > 0 ? `B 순도 ${fmt(wBm * 100, 2)} wt% · A ${fmt((1 - wBm) * 100, 2)} wt%${recvFull("main") ? " · 가득 참(더 받지 못함)" : VLV.M ? " · 회수 중" : ""}` : (PR.tSwitch == null ? "대기 (지금은 초류 회수 중)" : "전환됨 · 아직 없음"), VLV.M && boiling);
   html += card("2차 응축기 · 배기", fmt(tm, 1) + "<small>kg</small>", `안전 트랩 · 포집 액은 초류 탱크로 · 진공펌프 배출 증기 ${fmt(PR.lost, 1)} kg`);
   html += card("경과 시간", mins(PR.t), PR.tSwitch != null ? `본류 전환 ${mins(PR.tSwitch)} · 배속 ${p.accel}배` : `시간 배속 ${p.accel}배`);
   { // 예상 남은 시간: 지금 조건을 그대로 두면 (3초마다 다시 계산)
@@ -7138,7 +7166,7 @@ function renderResults() {
   else if (p.Tj <= PR.Tbub + 0.2) { ph.className = "phase warn"; ph.innerHTML = `<b>이 스팀 온도로는 끓지 않는다.</b> 계산 끓는점 ${fmt(PR.Tbub)}℃보다 낮다. 스팀 온도를 올리거나 진공도를 높인다(압력을 낮춘다).`; }
   else if (Tm < PR.Tbub - 0.3 && !((PR.vdot || 0) > 1)) ph.innerHTML = `<b>승온 중.</b> 벽 쪽부터 가열된다. 끓는점 ${fmt(PR.Tbub)}℃까지 ${fmt(PR.Tbub - Tm)}℃ 남았다.`;
   else if (warming) ph.innerHTML = `<b>비등 중 · 컬럼 예열 중.</b> 증기의 ${fmt(Math.min(100, (PR.fr ? PR.fr.back || 0 : 0) * 100), 0)}%가 차가운 충전물에서 응축돼 흘러내린다. 컬럼 ${fmt(PR.Tcol)}℃ / 증기 ${fmt(PR.Tbub)}℃. 컬럼이 예열되면 증기가 탑정을 지나 응축기로 간다.`;
-  else ph.innerHTML = `<b>비등 중 · ${cs === "none" ? cutName : cutName + " 회수 중"}.</b> 증기가 컬럼을 지나며 A가 ${fmt(PR.y[0] * 100, PR.y[0] < 0.01 ? 2 : 0)} → ${fmt(PR.xD * 100, PR.xD < 0.01 ? 2 : 0)} mol%로 농축된다. 탑 온도 ${fmt(PR.Thead)}℃${p.swMode === "T" ? ` (전환 기준 ${p.swT}℃)` : p.swMode === "M" ? ` · 초류 ${fmt(fm, 0)}/${p.swM} kg` : ""}.`;
+  else ph.innerHTML = `<b>비등 중 · ${cs === "none" ? cutName : recvBlk().P ? (cs === "both" ? "초류·본류" : cutName) + " 탱크 가득 참 · 유출 멈춤" : cutName + " 회수 중"}.</b> 증기가 컬럼을 지나며 A가 ${fmt(PR.y[0] * 100, PR.y[0] < 0.01 ? 2 : 0)} → ${fmt(PR.xD * 100, PR.xD < 0.01 ? 2 : 0)} mol%로 농축된다. 탑 온도 ${fmt(PR.Thead)}℃${p.swMode === "T" ? ` (전환 기준 ${p.swT}℃)` : p.swMode === "M" ? ` · 초류 ${fmt(fm, 0)}/${p.swM} kg` : ""}.`;
   // 열수지 (전문가용)
   const Es = PR.m * PR.mix.cp * (Tm - p.T0);
   const area = Math.PI * p.T * Math.max(0, Math.min(p.Hj, PR.h) - headDepth(p)) + (p.Hj > 0 ? headA(p) : 0);

@@ -14,6 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import 점검_공식 as X   # v117: 공식 검산·이상 상황 반응 시험
 import 점검_합침 as Y   # v125: 사내망 v117~v124 합침 확인
 import 점검_스팀 as SV   # v138s: 스팀 개도 레시피 · 밸브 → 자켓 · 승온(현장 DB 판정 범위) — 장면 이름이 '스팀'으로 시작(--only 스팀)
+import 점검_막힌끝 as Z   # v149: 막힌 끝(가득 찬 받는 탱크로는 떨어지지 않는다) · 액면 기포 — 장면 이름이 '막힌 끝'으로 시작(--only "막힌 끝")
 
 HERE = pathlib.Path(__file__).resolve().parent
 def _drive():   # 브라우저를 움직이는 도구: 같은 폴더 도구/drive.mjs(사내망용 사본, MIT) → 개발 PC의 anatomy 스킬
@@ -520,7 +521,7 @@ def ds_scenarios():
         D(name, a)
     ab(["c1cold", "c2hot", "pump", "cwlow"], "새디자인 이상 상황 냉매 · 배기")
     ab(["rhigh", "rlow"], "새디자인 이상 상황 환류")
-    ab(["steam"], "새디자인 이상 상황 스팀 과다", [["eval", XH], ["eval", XDS_WH_CAM], ["wait", 900], tag("ds_wh", XDS_WH_PIX), XSHOT("x_ds_wh_a.png", "#__xc_seg"), ["wait", 300], XSHOT("x_ds_wh_b.png", "#__xc_seg"), ["wait", 300], XSHOT("x_ds_wh_c.png", "#__xc_seg")])   # v144 Y22: 응축액이 많은 장면 끝 — 관 속 액 흰빛
+    ab(["steam"], "새디자인 이상 상황 스팀 과다", [["eval", XH], ["eval", XDS_WH_CAM], ["wait", 900], tag("ds_wh", XDS_WH_PIX)] + [x9 for c9 in "abcdefghijkl" for x9 in (XSHOT(f"x_ds_wh_{c9}.png", "#__xc_seg"), ["wait", 300])])   # v144 Y22: 응축액이 많은 장면 끝 — 관 속 액 흰빛(v149: 3장 → 12장, 약 5 s — 무늬의 밝은 덩어리가 지나는 순간이 늘 들어가게)
     ab(["leak"], "새디자인 이상 상황 진공 리크")
     ab(["cold"], "새디자인 이상 상황 외기 한파")
     ab(["bare"], "새디자인 이상 상황 단열 손상")
@@ -578,6 +579,7 @@ def build_scenarios():
     S += real_scenarios()   # 현실성(X), 2026-11-22
     S += ds_scenarios()   # 새 디자인(v132~), 2026-11-22
     S += SV.scenarios(scen, tag)   # v138s: 스팀 개도
+    S += Z.scenarios(scen, tag)   # v149: 막힌 끝 · 액면 기포
     return S
 
 # >>> 표현 옵션(--look · --sim) 시작
@@ -818,6 +820,7 @@ def main():
         print("▶", sc["name"], flush=True); out[sc["name"]] = run(sc, a.url); print("  ", out[sc["name"]]["sec"], "s", list(out[sc["name"]]["res"].keys()), flush=True)
     R = judge(out)
     SV.judge(lambda s, t: (out.get(s) or {}).get("res", {}).get(t), lambda i, n, ok, v, c: R.append({"id": i, "name": n, "ok": ok, "val": v, "crit": c}))   # v138s
+    Z.judge(lambda s, t: (out.get(s) or {}).get("res", {}).get(t), lambda i, n, ok, v, c: R.append({"id": i, "name": n, "ok": ok, "val": v, "crit": c}))   # v149
     S, ver = static_checks(); R += S
     R += Y.static(SIM_HTML)
     if a.reg: R += regress_checks(a.reg)

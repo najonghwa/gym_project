@@ -1652,10 +1652,10 @@ def _xd_net(g, add):   # v143 Y21: 노드별 흐름 잇기(사용자 11-25 밤)
         f"공용 위상 {G} · " + " · ".join(rows) + " · 빠르기 " + " · ".join(f"{k} {C[k]['spd']}" for k in C), "위상 = 공용 · 무늬 자리 차 ≤ 0.001 · 위 끝 반지름 ± 10 % · 가속 > 0")
 
 def _xd_white(g, add):   # v144 Y22: 관 속 액 흰빛(사용자 11-26 "물이 흰색이너무 쎄게표현되어서 이렇게 전체가 하얗게표현될때도잇던데 좀 과하지않나")
-    w = g("새디자인 이상 상황 스팀 과다", "ds_wh"); WH_MAX = 0.05
+    w = g("새디자인 이상 상황 스팀 과다", "ds_wh"); WH_MED = 0.02; WH_MAX = 0.10   # v149: 3장 · 장마다 ≤ 0.05 → 12장 · 가운데 값 ≤ 0.02 · 어느 장도 ≤ 0.10(무늬 위상에 따라 0.003 ~ 0.054로 흔들림 — v148 · v149 같은 분포)
     if not w or w.get("none"): return
     res = []
-    for nm in ("x_ds_wh_a.png", "x_ds_wh_b.png", "x_ds_wh_c.png"):
+    for nm in [f"x_ds_wh_{c9}.png" for c9 in "abcdefghijkl"]:
         img = _xpng(nm)
         if not img: res.append(None); continue
         wd, h, bpp, rows = img; cs = [(rows[y9][x * bpp], rows[y9][x * bpp + 1], rows[y9][x * bpp + 2]) for y9 in (0, h - 1) for x in (0, wd - 1)]
@@ -1670,10 +1670,12 @@ def _xd_white(g, add):   # v144 Y22: 관 속 액 흰빛(사용자 11-26 "물이 
                 if mn >= 190 and max(R, G, B) - mn <= 45: wht += 1
         res.append((wht, liq))
     fr = [round(r9[0] / r9[1], 3) if r9 and r9[1] else None for r9 in res]
-    ok = all(r9 is not None and r9[1] >= 2000 for r9 in res) and all(f is not None and f <= WH_MAX for f in fr) and (w.get("vC") or 0) > 0.4
-    add("Y22", f"{DS3} 관 속 액 흰빛 — 응축액이 많을 때(스팀 과다) 응축기 아래 떨어지는 줄기 · 분배기 티 · 환류 관의 액이 통째로 하얗게 보이지 않는다(관 속 액 재질만 남긴 화면 3장의 거의 흰 화소 몫 — 흰 무늬는 작은 반짝임 · 빛 반사만, 밝은 덩어리는 옅은 파랑)", bool(ok),
-        " · ".join((f"그림 {i + 1}: 액 화소 {r9[1]} · 거의 흰 {r9[0]}({fr[i]})" if r9 else f"그림 {i + 1} 없음") for i, r9 in enumerate(res)) + f" · 응축액 관 무늬 빠르기 {w.get('vC')} · 무늬 자리 배율 {w.get('viC')} · 환류 {w.get('R')} · 유출 {w.get('D')} · 증발 {w.get('vdot')} kg/h · 끈 재질 {w.get('hid')}",
-        f"그림마다 거의 흰(가장 어두운 색 ≥ 190 · 색 차 ≤ 45) ≤ {WH_MAX} · 액 화소 ≥ 2000 · 빠르기 > 0.4")
+    val = sorted(f for f in fr if f is not None); med = val[len(val) // 2] if val else None; mx = val[-1] if val else None   # 가운데 값(짝수면 위쪽)
+    ok = len(val) == len(res) and all(r9 is not None and r9[1] >= 2000 for r9 in res) and med <= WH_MED and mx <= WH_MAX and (w.get("vC") or 0) > 0.4
+    add("Y22", f"{DS3} 관 속 액 흰빛 — 응축액이 많을 때(스팀 과다) 응축기 아래 떨어지는 줄기 · 분배기 티 · 환류 관의 액이 통째로 하얗게 보이지 않는다(관 속 액 재질만 남긴 화면 12장의 거의 흰 화소 몫 — 흰 무늬는 작은 반짝임 · 빛 반사만, 밝은 덩어리는 옅은 파랑)", bool(ok),
+        f"{len(val)}장 가운데 값 {med} · 가장 큰 값 {mx}" + (f"(그림 {fr.index(mx) + 1})" if val else "") + f" · 0.05 넘는 장 {sum(1 for f in val if f > 0.05)} · 장마다 " + " ".join("없음" if f is None else str(f) for f in fr)
+        + " · 액 화소 " + (f"{min(r9[1] for r9 in res if r9)} ~ {max(r9[1] for r9 in res if r9)}" if any(res) else "없음") + f" · 응축액 관 무늬 빠르기 {w.get('vC')} · 무늬 자리 배율 {w.get('viC')} · 환류 {w.get('R')} · 유출 {w.get('D')} · 증발 {w.get('vdot')} kg/h · 끈 재질 {w.get('hid')}",
+        f"거의 흰(가장 어두운 색 ≥ 190 · 색 차 ≤ 45) 몫: 12장 가운데 값 ≤ {WH_MED} · 어느 장도 ≤ {WH_MAX}(지적 때 0.37 · 0.38) · 액 화소 ≥ 2000 · 빠르기 > 0.4")
 
 def _xd_vnet(g, add):   # v144 Y23: 김 띠 잇기(v143에서 남긴 것 — 사용자 11-25 밤 노드별 흐름 잇기)
     a = g("새디자인 6 h 밸브", "ds_vnet")
