@@ -891,9 +891,9 @@ def _xj_tank(g, add):   # (B) 받는 탱크 가득 참
                 capF > 0 and abs(fu["fore"] - capF) <= 0.001 * capF + 1e-3 and not fxo and ifl is not None and not over,
                 f"가득 참 {fu['t'] / 3600:.2f} h · 초류 {fu['fore']} kg / 용량 {capF} kg · 넘침 그림 {'있음' if fxo else '없음'} · 가득 찬 뒤 표본 {len(later)}개 중 용량을 넘은 표본 {len(over)}개", "용량 ± 0.1 % · 그림 없음 · 0개")
         if cm:
-            hf = _segh(cm.get("c2Wet") or 0); dh = abs((cm["fx"].get("c2h") or 0) - hf) if cm["fx"].get("c2") else None
-            add("X9", f"들어오지 못한 액은 2차 응축기(E-H072) 동체에 고이고 그림 액면이 계산을 따른다 — {L3}: 2차 고임 > 0, 그림 높이 몫 = 가로 원통 활꼴 식(고인 부피 몫) ± 0.02. 시험은 2차 응축기 2 L · 환류 · 유출 닫음(1차 응축기 고임 → 미응축 증기 관 → 2차 응축기)",
-                (cm.get("m2H") or 0) > 0 and dh is not None and dh <= 0.02, f"2차 고임 {cm.get('m2H')} kg(몫 {cm.get('c2Wet')}) → 계산 높이 몫 {hf:.3f} · 그림 {cm['fx'].get('c2h')}(차 {None if dh is None else round(dh, 3)})", "고임 > 0 · 차 ≤ 0.02")
+            sh = _c2show(cm.get("m2H"), cm.get("c2Wet"), cm.get("eb")); hf = _segh(sh); dh = abs((cm["fx"].get("c2h") or 0) - hf) if cm["fx"].get("c2") else None
+            add("X9", f"들어오지 못한 액은 2차 응축기(E-H072) 동체에 고이고 그림 액면이 계산을 따른다 — {L3}: 2차 고임 > 0, 그림 높이 몫 = 가로 원통 활꼴 식(그림에 보일 몫) ± 0.02. 그림에 보일 몫 = (고인 양 − 끝 고임 관에 든 양) ÷ (계산 용량 − 관 용량) — 관이 먼저 차고 계산이 가득일 때 그림도 가득(v151). 시험은 2차 응축기 2 L · 환류 · 유출 닫음(1차 응축기 고임 → 미응축 증기 관 → 2차 응축기)",
+                (cm.get("m2H") or 0) > 0 and bool(cm.get("eb")) and dh is not None and dh <= 0.02, f"2차 고임 {cm.get('m2H')} kg(계산 몫 {cm.get('c2Wet')}) · 끝 고임 관 용량 {(cm.get('eb') or {}).get('cap')} kg → 그림에 보일 몫 {sh:.4f} → 높이 몫 {hf:.3f} · 그림 {cm['fx'].get('c2h')}(차 {None if dh is None else round(dh, 3)})", "고임 > 0 · 끝 고임 값 있음 · 차 ≤ 0.02")
         if cf:
             inflow = cf.get("ovKg") or 0; pl = cf.get("pumpLiqKg") or 0; fS = (cf.get("fill") or {}).get("S"); sOn = bool(fS) and ((fS[3] if len(fS) > 3 else 0) == 1 or (fS[5] if len(fS) > 5 else 0) > 0)
             add("X9", f"2차 응축기가 다 차면 넘는 액은 진공 라인으로 넘어가 펌프 쪽으로 — {L3}: 다 찬 뒤(공정 10분) 펌프 쪽 액(계산) = 들어오는 액(1차 응축기 넘침) ± 10 %, 진공 라인 액 모양(관 채움 S)",
@@ -911,9 +911,9 @@ def _xj_tank(g, add):   # (B) 받는 탱크 가득 참
             ov2 = [h for d in (t2m, t2f) if d for h in (d.get("hits") or []) if re.search(r"spill|pud|ovf|overflow|넘침", h)]; okC = bool(t2m) and bool(t2f); c2s = []
             for nm, d in (("고임 40 %", t2m), ("다 참", t2f)):
                 if not d or d.get("hidden"): okC = False; continue
-                c = d.get("c2") or {}; hf = _segh(d.get("c2Wet") or 0); dv = abs(c["h"] / c["D"] - hf) if c.get("on") and c.get("D") else None
-                okC = okC and dv is not None and dv <= 0.02; c2s.append(f"{nm}: 고임 몫 {d.get('c2Wet')} → 계산 높이 몫 {hf:.3f} · 그림 {None if not c.get('D') else round(c['h'] / c['D'], 3)}")
-            add("X9", "받는 탱크 LT HH · 가득 참 — 도면: LT HH가 되면 표시(요소 또는 탱크 둘레 빨간 표시)가 보이고, 가득 찬 뒤에는 넘침 표시가 없고 2차 응축기(E-H072) 액면이 계산 고임을 따른다(높이 몫 ± 0.02, v148)",
+                c = d.get("c2") or {}; sh = _c2show(d.get("m2H"), d.get("c2Wet"), d.get("eb")); hf = _segh(sh); dv = abs(c["h"] / c["D"] - hf) if c.get("on") and c.get("D") and d.get("eb") else None
+                okC = okC and dv is not None and dv <= 0.02; c2s.append(f"{nm}: 계산 몫 {d.get('c2Wet')} · 관 용량 {(d.get('eb') or {}).get('cap')} kg → 그림에 보일 몫 {sh:.4f} → 높이 몫 {hf:.3f} · 그림 {None if not c.get('D') else round(c['h'] / c['D'], 3)}")
+            add("X9", "받는 탱크 LT HH · 가득 참 — 도면: LT HH가 되면 표시(요소 또는 탱크 둘레 빨간 표시)가 보이고, 가득 찬 뒤에는 넘침 표시가 없고 2차 응축기(E-H072) 액면이 계산 고임을 따른다(높이 몫 ± 0.02, v148 · v151: 그림에 보일 몫 = (고인 양 − 끝 고임 관에 든 양) ÷ (계산 용량 − 관 용량))",
                 okL and not ov2 and okC, f"LT HH 때 표시 요소 {t2l['hits'] or '0개'} · 새로 생긴 빨간 화소 {redL} · 밸브 {t2l['valveF']} / 넘침 표시 요소 {ov2 or '없음'} / " + " · ".join(c2s) + ("" if same else " · LT HH 전 기준 그림 없음(빨간 화소를 기준 없이 셈)"),
                 "LT HH 표시 · 넘침 표시 없음 · 높이 몫 차 ≤ 0.02")
 
@@ -1401,17 +1401,19 @@ def _xd_lah(g, add):   # N15
     # v148 보충: 넘침 대신 2차 응축기 고임(사용자 11-28) — 표본 [화면 s, 공정 s, 초류 kg, 계산 LT HH, 고리, 2차 액 그림, 그림 높이 몫, 2차 고임 kg, 초류 밸브, 고임 몫, 펌프 쪽 액 kg/h, 그림 프레임의 고임 몫]
     # 그림은 마지막으로 그린 프레임의 고임 몫(c2.f)으로 그린다. 건너뛰기 중에는 프레임 사이(약 0.4 s)에 계산이 공정 수십 ~ 수백 s 앞서 가서 0.1 s 표본의 계산 몫과 그림이 어긋난다(v148 첫 시험: 어긋난 17표본이 모두 건너뛰기 중).
     # 그래서 (1) 표본마다 그림 = 그 프레임 몫의 활꼴 식 ± 0.02(몫 > 0.002면 보임, 아니면 안 보임) (2) 보통 속도 표본(앞 표본과 공정 차 ≤ 10 s)에서 프레임 몫 = 계산 몫 ± 0.02.
-    T = "{DS3} 받는 탱크가 가득 차면 밖으로 넘치지 않고(넘침 그림 없음) 2차 응축기에 고인다 — 그림 액면 높이 몫 = 그 프레임 고임 몫의 활꼴 식 ± 0.02, 보통 속도에서 프레임 몫 = 계산 몫 ± 0.02, 다 차면 펌프 쪽 액(N15 · v148)".replace("{DS3}", DS3)
+    T = "{DS3} 받는 탱크가 가득 차면 밖으로 넘치지 않고(넘침 그림 없음) 2차 응축기에 고인다 — 그림 액면 높이 몫 = 그 프레임 고임 몫의 활꼴 식 ± 0.02, 보통 속도에서 프레임 몫 = 그림에 보일 몫 ± 0.02(그림에 보일 몫 = (고인 양 − 끝 고임 관에 든 양) ÷ (계산 용량 − 관 용량) — v151), 다 차면 펌프 쪽 액과 가득 찬 그림(N15 · v148)".replace("{DS3}", DS3)
     rows = [r for r in s if len(r) > 11 and r[11] is not None and (r[11] > 0.002 or (r[9] or 0) > 0.002)]
     if not rows: add("X9", T, None, f"2차 고임이 생기지 않았거나 프레임 몫 기록이 없어 못 봄(마지막 {s[-1][7]} kg)", "–"); return
     bad2 = [r for r in rows if (r[11] > 0.002 and (not r[5] or abs((r[6] or 0) - _segh(r[11])) > 0.02)) or (r[11] <= 0.002 and r[5])]
     st = [s[i] for i in range(1, len(s)) if len(s[i]) > 11 and s[i][11] is not None and (s[i][9] or 0) > 0.002 and s[i][1] - s[i - 1][1] <= 10]
-    lag = [r for r in st if abs(r[11] - (r[9] or 0)) > 0.02]; pl = [r for r in s if len(r) > 10 and (r[10] or 0) > 0.5]
+    ebr = lambda r: {"on": r[12], "cap": r[13], "mD": r[14]} if len(r) > 14 else None; noeb = [r for r in st if len(r) <= 14]
+    lag = [r for r in st if abs(r[11] - _c2show(r[7], r[9], ebr(r))) > 0.02]; pl = [r for r in s if len(r) > 10 and (r[10] or 0) > 0.5]
     lv = sorted(set(round(r[11], 1) for r in rows if r[11] > 0.002))
     pr = [g("새디자인 받는 탱크 고액위", k) for k in ("ds_l2", "ds_l3", "ds_l4")]; spl = any(("spill" in (((p or {}).get("s4") or {}).get("fore") or {})) or ("pud" in (((p or {}).get("s4") or {}).get("fore") or {})) for p in pr)
-    add("X9", T, not bad2 and len(st) >= 5 and not lag and bool(pl) and not spl,
-        f"고임 표본 {len(rows)}개 중 그림이 프레임 몫과 다른 표본 {len(bad2)}개(그린 몫 {lv}) · 보통 속도 표본 {len(st)}개 중 프레임 몫 ≠ 계산 몫(차 > 0.02) {len(lag)}개 · 고임 몫 {rows[0][9]} → {rows[-1][9]} · 펌프 쪽 액 본 표본 {len(pl)}개(마지막 {s[-1][10]} kg/h) · 받는 탱크 탐침 넘침 그림 {'있음' if spl else '없음'}",
-        "다른 표본 0 · 보통 속도 표본 ≥ 5 · 어긋남 0 · 펌프 쪽 액 있음 · 넘침 그림 없음")
+    full9 = [r for r in st if (r[9] or 0) >= 0.9999]; okF = bool(full9) and all(r[11] >= 0.98 for r in full9)   # 계산이 가득이면 그림 몫도 가득 — 보통 속도 표본에서만 본다(건너뛰기 중에는 그림 프레임이 계산보다 늦다: v151s 첫 판정에서 건너뛰기 표본의 그림 몫 0.91이 걸렸다)
+    add("X9", T, not bad2 and len(st) >= 5 and not lag and not noeb and bool(pl) and not spl and okF,
+        f"고임 표본 {len(rows)}개 중 그림이 프레임 몫과 다른 표본 {len(bad2)}개(그린 몫 {lv}) · 보통 속도 표본 {len(st)}개 중 프레임 몫 ≠ 그림에 보일 몫(차 > 0.02) {len(lag)}개(끝 고임 값 없는 표본 {len(noeb)}개) · 계산이 가득인 보통 속도 표본 {len(full9)}개의 그림 몫 최소 {min([r[11] for r in full9] or [0])} · 고임 몫 {rows[0][9]} → {rows[-1][9]} · 펌프 쪽 액 본 표본 {len(pl)}개(마지막 {s[-1][10]} kg/h) · 받는 탱크 탐침 넘침 그림 {'있음' if spl else '없음'}",
+        "다른 표본 0 · 보통 속도 표본 ≥ 5 · 어긋남 0 · 계산이 가득이면 그림 몫 ≥ 0.98 · 펌프 쪽 액 있음 · 넘침 그림 없음")
 
 def _xd_neckpx(g, add):   # v148 Y31: 목관 끝 → 정제기 방울이 기본 시점에서 보이는가(사용자 11-28 "정제기쪽으로 컬럼하부배관에서 떨어지는 액이 표현안되어있네")
     d = g("새디자인 목관 방울", "ds_neck")
@@ -1426,7 +1428,7 @@ def _xd_neckpx(g, add):   # v148 Y31: 목관 끝 → 정제기 방울이 기본 
                 if sum(abs(c[i] - c0[i]) for i in range(3)) > 40 and c[2] >= 110 and c[2] - c[0] >= 40: n += 1
         cnt.append(n)
     best = max([c for c in cnt if c is not None], default=None)
-    add("Y31", f"{DS3} 목관(컬럼 하부 배관) 끝에서 정제기로 떨어지는 액이 기본 시점에서 보인다(사용자 11-28) — 1.5 h · 컬럼 아래 액 > 0.05 kg/h일 때 노즐 아래 자리에서 방울을 숨긴 그림과 달라진 파란 화소 ≥ 8(두 장 중 하나). 방울 반지름은 화면 1.2 px 아래로 줄이지 않는다(표시 규칙)",
+    add("Y31", f"{DS3} 목관(컬럼 하부 배관) 끝에서 정제기로 떨어지는 액이 기본 시점에서 보인다(사용자 11-28) — 1.5 h · 컬럼 아래 액 > 0.05 kg/h일 때 노즐 아래 자리에서 방울 · 줄기를 숨긴 그림과 달라진 파란 화소 ≥ 8(두 장 중 하나). 떨어지는 방울 반지름은 화면 1.2 px 아래로 줄이지 않는다(표시 규칙 — v150부터 유량에 따라 줄기일 수 있어 줄기도 함께 숨기고 견준다)",
         (d.get("Lkg") or 0) > 0.05 and best is not None and best >= 8, f"컬럼 아래 액 {d.get('Lkg')} kg/h · 떨어지는 방울 {d.get('drops')}개 · 노즐 자리 {d.get('pdn')} · 새 파란 화소 {cnt}(자른 자리 {d.get('crop')})", "≥ 8")
 
 def _xd_default(g, add):   # N16 · 와류(4단계 A17)
@@ -1449,6 +1451,11 @@ def _xd_default(g, add):   # N16 · 와류(4단계 A17)
         add("X36", f"{DS3} 정제기 액면 = 교반 와류 모양(계산 액면 식 M.surfY), 넓이 평균 = 계산 평균 액면 PR.h(4단계 A17)", bool(vx) and (vx.get("wall") or 0) > 0 and (vx.get("center") or 0) < 0 and abs(vx.get("meanCheck", 1)) <= 0.003,
             f"벽 쪽 {vx.get('wall')} m · 가운데 {vx.get('center')} m · 넓이 평균 − 평균 액면 {vx.get('meanCheck')} m", "벽 쪽 > 0 · 가운데 < 0 · 평균 차 ≤ 3 mm")
 
+def _c2show(m, f, eb):   # v151: 그림에 보일 2차 응축기 동체 고임 몫 — 계산 용량(고인 양 ÷ 계산 몫)을 끝 고임 관 + 동체로 나눠 보인다(점검기 쪽에서 따로 계산). eb = 표본의 EBH.fore {on, cap, mD}
+    m = m or 0; f = f or 0
+    if not (m > 1e-9 and f > 0) or not eb or not eb.get("on"): return f
+    cp = max(0.0, (eb.get("cap") or 0) - (eb.get("mD") or 0)); c2 = m / f
+    return max(0.0, min(1.0, (m - min(m, cp)) / (c2 - cp))) if c2 > 1.05 * cp else f
 def _segh(a):   # 원의 활꼴 넓이 비 → 높이 비(지름에 대한) — 점검기 쪽에서 따로 푼다
     a = max(0.0, min(1.0, a))
     if a <= 0: return 0.0
@@ -1704,11 +1711,11 @@ def _xd_drip(g, add):   # v144 Y24: 목관 끝 → 정제기 액(사용자 11-26
     d = g("새디자인 6 h 밸브", "ds_drip")
     if not d: return   # 그 장면을 안 돌린 묶음
     if not d.get("on"): add("Y24", f"{DS3} 목관 끝 → 정제기 액 — 6 h에 목관 줄기가 꺼져 있음", False, f"{d}", "켜짐"); return
-    v0 = d.get("v0") or 0; n = d.get("n") or 0; rim = d.get("rim") or 0
-    ok = (d.get("sites") or 0) >= 3 and d.get("pend") == d.get("sites") and 0 < n <= 40 and v0 > 0 and (d.get("vmin") or 0) >= 0.95 * v0 and (d.get("vmax") or 9) <= 2.5 * v0 * 1.05 and rim > 0 and abs((d.get("rmin") or 0) - rim) <= 0.05 * rim and abs((d.get("rmax") or 0) - rim) <= 0.05 * rim
-    add("Y24", f"{DS3} 목관 끝 → 정제기 액 — 목관 벽 액막이 노즐 끝 둘레 방울 자리마다 맺혀 자라다 떨어지고, 떨어지는 방울은 목관 액막 무늬 빠르기에서 출발해 액면에서 2.5배까지 고르게 빨라진다(받는 탱크 줄기와 같은 표시 규칙 — 전: 노즐 단면 아무 데서나 초당 수백 개가 실제 중력으로 쏟아져 공중 130개 · 액면 초속 2.9 m)", bool(ok),
-        f"컬럼 아래 액 {d.get('Lkg')} kg/h · 방울 자리 {d.get('sites')} · 맺힌 방울 {d.get('pend')} · 공중 방울 {n}개 · 빠르기 {d.get('vmin')} ~ {d.get('vmax')} m/s(목관 액막 무늬 {v0}) · 노즐 가운데에서 {d.get('rmin')} ~ {d.get('rmax')} m(자리 {rim}) · 떨어지는 높이 {d.get('h')} m",
-        "자리 ≥ 3 · 맺힌 방울 = 자리 · 공중 1 ~ 40개 · 출발 ≥ 0.95 × 액막 · 끝 ≤ 2.5 × 1.05 × 액막 · 자리 반지름 ± 5 %")
+    nf = d.get("nf") or {}; n = d.get("n") or 0   # v150: 6 h(컬럼 아래 액 약 6 kg/h)에는 물길 넷이 가는 줄기로 이어 떨어진다 — 방울이 초당 15개 넘게 이어지면 줄기로 보인다(사용자 12-02 "물줄기로떨어지지않나 실제로는? 리플럭스액" · "사실대로해주셈")
+    ok = bool(nf.get("jet")) and d.get("streams") == nf.get("sites") == 4 and (nf.get("fS") or 0) >= 15 and (d.get("pend") or 0) == 0 and n == 0 and (nf.get("grow") or 0) >= 0.99
+    add("Y24", f"{DS3} 목관 끝 → 정제기 액 — 6 h에는 물길 넷(분배 줄기 수)이 가는 줄기로 이어 떨어진다. 물길 하나의 방울 잦기 = (유량 ÷ 4) ÷ 방울 무게(Tate)가 15방울/s를 넘어 눈에 이어져 보인다(v150 — 전 v144: 둘레 12자리에 맺혀 자리마다 0.12 × 유량(회/s)으로 느리게 떨어지는 방울, 사용자 12-02 '물방울로 규칙적으로떨어지는것도 좀 이상하네'. 유량이 적을 때의 방울 · 아주 많을 때는 N2 · N3)", bool(ok),
+        f"컬럼 아래 액 {d.get('Lkg')} kg/h · 물길 {nf.get('sites')} · 잦기 {nf.get('fS')}방울/s · 줄기 {d.get('streams')}가닥(자란 몫 {nf.get('grow')}) · 줄기 반지름 {nf.get('rj')} mm · 맺힌 방울 {d.get('pend')} · 떨어지는 방울 {n}개 · 떨어지는 높이 {nf.get('h')} m",
+        "줄기 = 물길 = 4 · 잦기 ≥ 15방울/s · 다 자람 · 맺힌 방울 0 · 떨어지는 방울 0")
 
 def _xd_bubd(g, add):   # v144 Y25: 보기용 기포(사용자 11-26 '액 속 기포도')
     b = g("새디자인 6 h 밸브", "ds_bubd")
