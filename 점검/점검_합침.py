@@ -140,9 +140,10 @@ return JSON.stringify({holes,rd,col,yD,yP,on3,more,t:D.PR.t/3600});})()"""
 JS_US = r"""(()=>{const D=window.__dt,f=D.FILL.R,u=D.uSealSpan(f),P=D.PR,rd=D.FILL.RD,pk=(k)=>{const x=D.FILL[k];return x?{head:x.head,tail:x.tail,L:x.Ltot,sV:x.sV==null?null:x.sV,held:!!x.held,out:!!x.out,dr:x.dr?{t:x.dr.t,hk:x.dr.hk}:null,vis:x.segs.filter(s=>s.ov.visible).length,n:x.segs.length,glass:!!(D.PIPES[k]&&D.PIPES[k][0]&&D.PIPES[k][0].material.transparent)}:null};
 return JSON.stringify({seal:P.sealM||0,holdC:D.CUR.holdC,mHeldC:P.mHeldC||0,head:f.head,tail:f.tail,L:f.Ltot,us:u,want:!!f.want,held:!!f.held,out:!!f.out,Rkg:P.Rkg||0,Dkg:P.Dkg||0,R:!!D.VLV.R,t:P.t/3600,pR:pk('R'),pM:pk('M'),pP:pk('P'),rd:rd?{head:rd.head,tail:rd.tail,vis:rd.segs.filter(s=>s.ov.visible).length}:null,VLV:Object.assign({},D.VLV)})})()"""
 JS_2DFADE = r"""(async()=>{const D=window.__dt,zz=(ms)=>new Promise(r=>setTimeout(r,ms)),b=document.getElementById('btn3d');if(/도면/.test(b.textContent))b.click();await zz(2500);
-const Q=D.PID2,fr=Q.flows.find(f=>f.k==='R'),on0=!!fr.on;D.setValve('R',false);await zz(350);const o1=parseFloat(fr.el.style.strokeDashoffset),a1=parseFloat(getComputedStyle(fr.el).opacity),on1=!!fr.on;await zz(300);const o2=parseFloat(fr.el.style.strokeDashoffset),a2=parseFloat(getComputedStyle(fr.el).opacity);
-await zz(1200);const a3=parseFloat(getComputedStyle(fr.el).opacity),o3=parseFloat(fr.el.style.strokeDashoffset);await zz(300);const o4=parseFloat(fr.el.style.strokeDashoffset);D.setValve('R',true);if(/3D/.test(b.textContent))b.click();await zz(1200);
-return JSON.stringify({on0,on1,o1,o2,o3,o4,a1,a2,a3})})()"""
+const dp=(el)=>{const cs=getComputedStyle(el);let da=(cs.strokeDasharray||'').split(/[ ,]+/).map(parseFloat).filter(x=>!isNaN(x));if(!da.length)return null;if(da.length%2)da=da.concat(da);const P=da.reduce((a,b)=>a+b,0),off=parseFloat(cs.strokeDashoffset)||0,L=el.getTotalLength(),o=[];let c=0;for(let i=0;i<da.length;i+=2){if(da[i]<1e-6){let s=c-off;s=((s%P)+P)%P;for(;s<=L+1e-6&&o.length<300;s+=P)o.push(s)}c+=da[i]+da[i+1]}o.sort((a,b)=>a-b);return{n:o.length,ph:o.length?+(((o[0]%44)+44)%44).toFixed(1):null,f:o.slice(0,3).map(x=>+x.toFixed(1))}};
+const Q=D.PID2,fr=Q.flows.find(f=>f.k==='R'),on0=!!fr.on,d0=dp(fr.el);D.setValve('R',false);await zz(350);const o1=parseFloat(fr.el.style.strokeDashoffset),a1=parseFloat(getComputedStyle(fr.el).opacity),on1=!!fr.on,d1=dp(fr.el);await zz(300);const o2=parseFloat(fr.el.style.strokeDashoffset),a2=parseFloat(getComputedStyle(fr.el).opacity),d2=dp(fr.el);
+await zz(1200);const a3=parseFloat(getComputedStyle(fr.el).opacity),o3=parseFloat(fr.el.style.strokeDashoffset),d3=dp(fr.el);await zz(300);const o4=parseFloat(fr.el.style.strokeDashoffset),d4=dp(fr.el);D.setValve('R',true);if(/3D/.test(b.textContent))b.click();await zz(1200);
+return JSON.stringify({on0,on1,o1,o2,o3,o4,a1,a2,a3,d0,d1,d2,d3,d4})})()"""   # v152b: 점 자리(d0 ~ d4: 보이는 점 수 · 첫 점의 위상(44 간격) · 첫 점 셋) — v152부터 흐름 점은 점 자리를 점선 배열에 담고 오프셋은 고정
 
 # v129(2026-11-20): 정제기 열 퍼짐 — 구획 계산(평균과의 온도 차) · '열 퍼짐 강조' 스위치(T1~T4). 가벼운 계산(LUMP)에서만 돈다
 JS_ZH = r"""(()=>{const D=window.__dt,Z=D.ZH,I=Z.info||{},P=D.PR,th=Z.th,NR=Z.NR,NZ=Z.NZ;let sv=0,st=0;if(th){for(let k=0;k<NZ;k++)for(let i=0;i<NR;i++){const v=((i+1)*(i+1)-i*i);sv+=v;st+=v*th[k*NR+i];}}
@@ -504,8 +505,16 @@ def judge(g, add):
             f"유출 관 0~{pp['head']:.3f} m(밸브 자리 {pp['sV']:.3f} m, 관 전체 {pp['L']:.3f} m) · 본류 가지 {mm['head']:.3f} m", "밸브 위만 남음 · 아래 0")
     fd = g("v128 U자 액봉", "fade")
     if fd:
-        add("U4", "도면: 흐름이 멈춘 점은 바로 꺼지지 않고 1초 동안 흘러가며 옅어진다", fd["on0"] and not fd["on1"] and abs(fd["o2"] - fd["o1"]) > 1 and 0.02 < fd["a2"] < 0.98 and fd["a3"] < 0.05 and abs(fd["o4"] - fd["o3"]) < 1e-9,
-            f"멈춘 뒤 0.35 s 불투명도 {fd['a1']:.2f} → 0.65 s {fd['a2']:.2f} → 1.85 s {fd['a3']:.2f} · 그동안 점 이동 {abs(fd['o2'] - fd['o1']):.0f} · 다 옅어진 뒤 이동 {abs(fd['o4'] - fd['o3']):.0f}", "옅어지는 동안 이동 · 끝나면 멈춤")
+        if fd.get("d1") is not None or fd.get("d2") is not None:   # v152b: 점 자리로(점의 위상 차 — 44 간격의 원 거리)
+            d0, d1, d2, d3, d4 = (fd.get(k) or {} for k in ("d0", "d1", "d2", "d3", "d4"))
+            cd = lambda a, b: None if a is None or b is None else min(abs(a - b) % 44, 44 - abs(a - b) % 44)
+            mv, mv2 = cd(d1.get("ph"), d2.get("ph")), cd(d3.get("ph"), d4.get("ph"))
+            add("U4", "도면: 흐름이 멈춘 점은 바로 꺼지지 않고 1초 동안 흘러가며 옅어진다", fd["on0"] and not fd["on1"] and (d1.get("n") or 0) > 0 and (d2.get("n") or 0) > 0 and mv is not None and mv > 1 and 0.02 < fd["a2"] < 0.98 and fd["a3"] < 0.05 and d3.get("f") == d4.get("f"),
+                f"멈춘 뒤 0.35 s 불투명도 {fd['a1']:.2f} → 0.65 s {fd['a2']:.2f} → 1.85 s {fd['a3']:.2f} · 보이는 점 닫기 전 {d0.get('n')} → 0.35 s {d1.get('n')} → 0.65 s {d2.get('n')} · 그동안 점 위상 {d1.get('ph')} → {d2.get('ph')}(흘러간 거리 44 간격으로 {mv}) · 다 옅어진 뒤 점 자리 {d3.get('f')} → {d4.get('f')} (점 자리 = 점선 배열 + 오프셋으로 계산)",
+                "옅어지는 동안 점이 보이고 흘러감 · 끝나면 멈춤")
+        else:
+            add("U4", "도면: 흐름이 멈춘 점은 바로 꺼지지 않고 1초 동안 흘러가며 옅어진다", fd["on0"] and not fd["on1"] and abs(fd["o2"] - fd["o1"]) > 1 and 0.02 < fd["a2"] < 0.98 and fd["a3"] < 0.05 and abs(fd["o4"] - fd["o3"]) < 1e-9,
+                f"멈춘 뒤 0.35 s 불투명도 {fd['a1']:.2f} → 0.65 s {fd['a2']:.2f} → 1.85 s {fd['a3']:.2f} · 그동안 점 이동 {abs(fd['o2'] - fd['o1']):.0f} · 다 옅어진 뒤 이동 {abs(fd['o4'] - fd['o3']):.0f}", "옅어지는 동안 이동 · 끝나면 멈춤")
     en = g("합침 배치 끝", "end")
     if en:
         res = en["m0"] - en["fore"] - en["main"] - en["m"]

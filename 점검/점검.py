@@ -16,6 +16,7 @@ import 점검_합침 as Y   # v125: 사내망 v117~v124 합침 확인
 import 점검_스팀 as SV   # v138s: 스팀 개도 레시피 · 밸브 → 자켓 · 승온(현장 DB 판정 범위) — 장면 이름이 '스팀'으로 시작(--only 스팀)
 import 점검_막힌끝 as Z   # v149: 막힌 끝(가득 찬 받는 탱크로는 떨어지지 않는다) · 액면 기포 — 장면 이름이 '막힌 끝'으로 시작(--only "막힌 끝")
 import 점검_낙하 as NF   # v150: 떨어지는 액(목관 끝 줄기 · 방울, 받는 탱크 줄기, 환류 관 방울) — 장면 이름이 '낙하'로 시작(--only "낙하")
+import 점검_여닫기 as WT   # v152: 밸브 빠른 여닫기(관 속 액이 한 프레임에 생기거나 사라지지 않음 — 구간 단위로 견줌) — 장면 이름이 '여닫기'로 시작(--only "여닫기")
 
 HERE = pathlib.Path(__file__).resolve().parent
 def _drive():   # 브라우저를 움직이는 도구: 같은 폴더 도구/drive.mjs(사내망용 사본, MIT) → 개발 PC의 anatomy 스킬
@@ -148,11 +149,12 @@ JS_MISC = r"""(()=>{const D=window.__dt,P=D.PR,F=D.FILL;const fr=P.fr||{};const 
 JS_GEOM = r"""(()=>{const D=window.__dt,M=D.M,q=M.pipe,P=D.PR;const R=M.R;const g1=(q.xMn-q.rRM)-R,g2=(q.xF-q.rRF)-(q.xMn+q.rRM);const Vm=Math.PI*q.rRM*q.rRM*(q.HrM+4/3*(q.hdM||0)),Vf=Math.PI*q.rRF*q.rRF*(q.HrF+4/3*(q.hdF||0)),Vchg=(P.m0||350)/((P.mix&&P.mix.rho)||1000);
   const bs=document.getElementById('batchSheet');const btn=bs?[...bs.querySelectorAll('button')].some(b=>/스타트/.test(b.textContent)):false;
   return JSON.stringify({g1:+g1.toFixed(3),g2:+g2.toFixed(3),ratio:+(g1/g2).toFixed(2),Vm:+Vm.toFixed(3),Vf:+Vf.toFixed(3),Vchg:+Vchg.toFixed(3),x2o:+q.x2o.toFixed(3),xF:+q.xF.toFixed(3),batch:!!bs,fore:!!document.getElementById('rcpForeKg'),main:!!document.getElementById('rcpMainKg'),btn,cam:D.CAM||null})})()"""
-JS_RTOGGLE = r"""(async()=>{const D=window.__dt,F=D.FILL;const smp=[];const rec=(tag)=>{const f=F.R;smp.push([tag,f?+(f.head/f.Ltot).toFixed(3):null,f?+(f.tail/f.Ltot).toFixed(3):null,+(D.PR.Rkg||0).toFixed(2)]);};
+JS_RTOGGLE = r"""(async()=>{const D=window.__dt,F=D.FILL;const smp=[];const iv=(f)=>f&&D.fillAllIvs?D.fillAllIvs(f).map(p=>[+(p[0]/f.Ltot).toFixed(4),+(p[1]/f.Ltot).toFixed(4)]):null;const rec=(tag)=>{const f=F.R;smp.push([tag,f?+(f.head/f.Ltot).toFixed(3):null,f?+(f.tail/f.Ltot).toFixed(3):null,+(D.PR.Rkg||0).toFixed(2),iv(f)]);};
+  const sd=(A,B)=>{const ps=[...new Set(A.concat(B).flat())].sort((a,b)=>a-b),inn=(I,x)=>I.some(p=>p[0]-1e-9<=x&&x<=p[1]+1e-9);let best=0,run=0;for(let i=1;i<ps.length;i++){const m=(ps[i-1]+ps[i])/2;if(inn(A,m)!==inn(B,m)){run+=ps[i]-ps[i-1];best=Math.max(best,run)}else run=0}return best};
   const cam0=D.CAM?D.CAM.dist:null;D.setValve('R',false);for(let i=0;i<60;i++){rec('닫음');await new Promise(r=>setTimeout(r,100));}const camC=D.CAM?D.CAM.dist:null;
   D.setValve('R',true);for(let i=0;i<60;i++){rec('엶');await new Promise(r=>setTimeout(r,100));}const cam1=D.CAM?D.CAM.dist:null;
-  let jump=0;for(let i=1;i<smp.length;i++){if(smp[i][0]!==smp[i-1][0])continue;if(smp[i-1][2]>=0.9&&smp[i][1]===0&&smp[i][2]===0)continue;const dh=Math.abs((smp[i][1]||0)-(smp[i-1][1]||0)),dt=Math.abs((smp[i][2]||0)-(smp[i-1][2]||0));jump=Math.max(jump,dh,dt);}
-  const closedEnd=smp.filter(x=>x[0]==='닫음').slice(-1)[0],openEnd=smp.slice(-1)[0];return JSON.stringify({jump:+jump.toFixed(3),closedEnd,openEnd,cam:[cam0,camC,cam1]})})()"""
+  let jump=0,how=null;for(let i=1;i<smp.length;i++){if(smp[i][0]!==smp[i-1][0])continue;if(smp[i][4]&&smp[i-1][4]){jump=Math.max(jump,sd(smp[i-1][4],smp[i][4]));how='그린 구간';continue}if(smp[i-1][2]>=0.9&&smp[i][1]===0&&smp[i][2]===0)continue;const dh=Math.abs((smp[i][1]||0)-(smp[i-1][1]||0)),dt=Math.abs((smp[i][2]||0)-(smp[i-1][2]||0));jump=Math.max(jump,dh,dt);}
+  const closedEnd=smp.filter(x=>x[0]==='닫음').slice(-1)[0],openEnd=smp.slice(-1)[0];return JSON.stringify({jump:+jump.toFixed(3),how,closedEnd,openEnd,cam:[cam0,camC,cam1]})})()"""   # v152b: 그린 구간(fillAllIvs)이 있으면 0.1 s 사이 바뀐 한 덩어리 길이(관 길이 비)로 — v152부터 앞머리 값은 새 줄기의 앞머리라 다시 열 때 관 시작으로 돌아간다(남은 액은 덩어리로 그려짐)
 JS_POOL = r"""(()=>{const D=window.__dt,P=D.PR;return JSON.stringify({hC1:+(P.hC1||0).toFixed(4),c1h:D.C1H!=null?+D.C1H.toFixed(4):null,Tbot:P.Tbot!=null?+P.Tbot.toFixed(2):null,T1out:P.T1out!=null?+P.T1out.toFixed(2):null,n2:+((((P.fr&&P.fr.n2)||0)+((P.fr&&P.fr.lost)||0))*P.vdot).toFixed(2),ov:+(P.ovKg||0).toFixed(2),R:+(P.Rkg||0).toFixed(1),WR:+(P.WR||0).toFixed(1),t:+(P.t/3600).toFixed(3),DR:document.getElementById('DpipeR').value})})()"""
 SET_DR = lambda v: ["eval", "(()=>{const e=document.getElementById('DpipeR');e.value='" + v + "';e.dispatchEvent(new Event('change',{bubbles:true}));return e.value})()"]
 
@@ -180,7 +182,7 @@ def XSHOT(name, sel): return ["shot", str(SHOTS / name), sel]
 XH = r"""(()=>{const D=window.__dt,H=window.__xh={};
 H.r=(v,n)=>v==null||!isFinite(v)?null:+(+v).toFixed(n==null?3:n);
 H.pr=(x,y,z)=>{const cam=D.camera,rc=D.canvas.getBoundingClientRect(),G=D.PIPES.V[0].parent;G.updateMatrixWorld(true);const v=new cam.position.constructor(x,y,z||0);v.applyMatrix4(G.matrixWorld);v.project(cam);return [(v.x*0.5+0.5)*rc.width+rc.left,(-v.y*0.5+0.5)*rc.height+rc.top]};
-H.drawn=(f)=>{const iv=[],fl0=!f.want&&f.dr?Math.max(f.tail,f.dr.t||0):f.tail,fh=f.want&&f.fv!=null?Math.min(f.head,f.fv):f.head;if(fh>fl0+1e-6)iv.push([fl0,fh]);for(const p of f.pls||[])if(p[1]>p[0]+1e-6)iv.push([p[0],p[1]]);iv.sort((a,b)=>a[0]-b[0]);let L=0,c=null;for(const x of iv){if(!c||x[0]>c[1]){if(c)L+=c[1]-c[0];c=[x[0],x[1]]}else c[1]=Math.max(c[1],x[1])}if(c)L+=c[1]-c[0];return L};   /* v135 사본: 그린 액 길이(흐르는 · 빠지는 구간 ∪ 고인 구간) — v134부터 고인 액은 f.pls로 따로 */
+H.drawn=(f)=>{let iv=[];if(D.fillAllIvs)iv=D.fillAllIvs(f).filter(p=>p[1]>p[0]+1e-6).map(p=>[p[0],p[1]]);else{const fl0=!f.want&&f.dr?Math.max(f.tail,f.dr.t||0):f.tail,fh=f.want&&f.fv!=null?Math.min(f.head,f.fv):f.head;if(fh>fl0+1e-6)iv.push([fl0,fh]);for(const p of f.pls||[])if(p[1]>p[0]+1e-6)iv.push([p[0],p[1]])}iv.sort((a,b)=>a[0]-b[0]);let L=0,c=null;for(const x of iv){if(!c||x[0]>c[1]){if(c)L+=c[1]-c[0];c=[x[0],x[1]]}else c[1]=Math.max(c[1],x[1])}if(c)L+=c[1]-c[0];return L};   /* v135 사본: 그린 액 길이(흐르는 · 빠지는 구간 ∪ 고인 구간) — v134부터 고인 액은 f.pls로 따로 */
 H.fill=(k)=>{const f=D.FILL[k];if(!f)return null;const s0=f.segs.find(s=>s.ov.visible)||f.segs[0];return [H.r(f.head,4),H.r(f.tail,4),H.r(f.Ltot,4),f.want?1:0,f.held?1:0,f.segs.filter(s=>s.ov.visible).length,f.vapNow===undefined?-1:f.vapNow?1:0,f.sV==null?null:H.r(f.sV,4),s0&&s0.om&&s0.om.color?s0.om.color.getHexString():null,f.plug?H.r(f.plug.L,4):null,(f.pls||[]).map(p=>[H.r(p[0],4),H.r(p[1],4)]),H.r(H.drawn(f),4)]};   /* v135 사본: 뒤에 [9] 밸브 앞 고인 액 길이 · [10] 고인 구간들 · [11] 그린 액 길이 */
 H.crop=(id,x,y,w,h)=>{x=Math.round(x);y=Math.round(y);w=Math.max(8,Math.round(w));h=Math.max(8,Math.round(h));let e=document.getElementById(id);if(!e){e=document.createElement('div');e.id=id;document.body.appendChild(e)}e.style.cssText='position:fixed;left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px;pointer-events:none;opacity:0';return [x,y,w,h]};
 for(const id of ['__xc_fore','__xc_main','__xc_still','__xc_p2','__xc_seg'])H.crop(id,0,0,8,8);
@@ -582,6 +584,7 @@ def build_scenarios():
     S += SV.scenarios(scen, tag)   # v138s: 스팀 개도
     S += Z.scenarios(scen, tag)   # v149: 막힌 끝 · 액면 기포
     S += NF.scenarios(scen, tag)   # v150: 떨어지는 액
+    S += WT.scenarios(scen, tag)   # v152: 밸브 빠른 여닫기
     return S
 
 # >>> 표현 옵션(--look · --sim) 시작
@@ -721,7 +724,7 @@ def judge(out):
         add("D20", "증기관 빨강·주황 칠 없음", mi["vHot"] == 0 and mi["vMesh"] > 0, f"증기관 조각 {mi['vMesh']}개 중 {mi['vHot']}개", "0개")
     rt = g("전환류 1440×1000", "rtoggle")
     if rt:
-        add("D6", "환류 밸브 닫고 열 때 관 채움이 0.1초에 0.5 넘게 바뀌지 않음(점점 차고 빠짐)", rt["jump"] <= 0.5, f"한 번에 최대 {rt['jump']}", "≤ 0.5")
+        add("D6", "환류 밸브 닫고 열 때 관 채움이 0.1초에 0.5 넘게 바뀌지 않음(점점 차고 빠짐)", rt["jump"] <= 0.5, f"한 번에 최대 {rt['jump']}" + (f"(그린 구간 — 흐르는 액 ∪ 고인 액 ∪ 덩어리가 0.1 s 사이에 바뀐 한 덩어리 길이, 관 길이 비)" if rt.get("how") else "(앞머리 · 꼬리 값)"), "≤ 0.5")
         add("E2", "환류 밸브를 닫으면 환류 유량이 줄고, 다시 열면 흐름", rt["closedEnd"][3] < rt["openEnd"][3] or rt["openEnd"][1] > 0.5, f"닫음 끝 {rt['closedEnd']} · 엶 끝 {rt['openEnd']}", "닫으면 줄고 열면 참")
         cams = rt.get("cam") or []
         if cams and cams[0] is not None:
@@ -824,6 +827,7 @@ def main():
     SV.judge(lambda s, t: (out.get(s) or {}).get("res", {}).get(t), lambda i, n, ok, v, c: R.append({"id": i, "name": n, "ok": ok, "val": v, "crit": c}))   # v138s
     Z.judge(lambda s, t: (out.get(s) or {}).get("res", {}).get(t), lambda i, n, ok, v, c: R.append({"id": i, "name": n, "ok": ok, "val": v, "crit": c}))   # v149
     NF.judge(lambda s, t: (out.get(s) or {}).get("res", {}).get(t), lambda i, n, ok, v, c: R.append({"id": i, "name": n, "ok": ok, "val": v, "crit": c}))   # v150
+    WT.judge(lambda s, t: (out.get(s) or {}).get("res", {}).get(t), lambda i, n, ok, v, c: R.append({"id": i, "name": n, "ok": ok, "val": v, "crit": c}))   # v152
     S, ver = static_checks(); R += S
     R += Y.static(SIM_HTML)
     if a.reg: R += regress_checks(a.reg)
