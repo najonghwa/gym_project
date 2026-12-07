@@ -379,7 +379,7 @@ def real_scenarios():
 XDS_H = r"""(()=>{const D=window.__dt,X=window.__xd={};
 X.r=(v,n)=>v==null||!isFinite(v)?null:+(+v).toFixed(n==null?3:n);
 X.calc=()=>{const P=D.PR;return {t:+P.t.toFixed(1),vdot:X.r(P.vdot,3),vpass:X.r(P.vpass,3),c1:P.c1==null?null:X.r(P.c1,4),m2:X.r(P.m2kg,3),lost:X.r(P.lostkg,4),R:X.r(P.Rkg,3),D:X.r(P.Dkg,3),L:X.r(P.Lkg,3),back:X.r(P.backKg,3),cond:X.r(P.condKg,3),fNC:P.fNC==null?null:X.r(P.fNC,4),flood:X.r(P.flood,3),steam:X.r(P.steamKgh,4),Ppump:X.r(P.Ppump,4),stopped:!!P.stopped,lah:P.lah,spill:P.spill,ov:X.r(P.ovKg,3),hC1:X.r(P.hC1,4),spl:X.r(P.splFrac,4),foreKg:X.r(P.ves.fore.A+P.ves.fore.B,3),mHeld:X.r(P.mHeld,4),mHold0:X.r(P.mHold0,4),bed:X.r(P.mFloodBed,4),seal:X.r(P.sealM,4)}};
-X.ext=(e)=>!e||!e.a?0:Math.max(0,e.a[1]-e.a[0])+Math.max(0,e.b[1]-e.b[0]);
+X.ext=(e)=>{if(!e||!e.a)return 0;const v=[[e.a[0],e.a[1]]].concat(e.b?[[e.b[0],e.b[1]]]:[],(e.g||[]).map((x)=>[x[0],x[1]])).filter((x)=>x[1]>x[0]).sort((x,y)=>x[0]-y[0]);let s=0,c0=0,c1=-1;for(const x of v){if(x[0]>c1){if(c1>c0)s+=c1-c0;c0=x[0];c1=x[1]}else c1=Math.max(c1,x[1])}if(c1>c0)s+=c1-c0;return s};   /* v153: 보이는 길이 = 흐르는 구간 ∪ 고인 구간 ∪ 조각(g) — v153부터 닫힌 밸브 앞 고인 액 위 줄기를 조각 자리에 그린다(전: 흐르는 구간 + 고인 구간만 더해, 갈 곳 없는 유출 관의 줄기를 '없음'으로 읽었다 — X27) */
 X.flowA=(e)=>!e||!e.a?0:Math.max(0,e.a[1]-e.a[0]);
 X.VK=['head','neck','col','V','bon','tub','T2','C2','S','J','jk'];
 X.n3=(v)=>X.VK.map(k=>v[k]?[v[k].q,v[k].tgt]:null);

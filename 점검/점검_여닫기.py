@@ -15,11 +15,16 @@ v151까지의 Z16은 6 s 간격 여닫기에서 관마다 '그린 길이의 합'
  W3 새 디자인: 뜀 0 · U자 액봉 두 액면과 티 액면이 한 프레임에 관 지름의 20 % 넘게 움직이지 않는다(프레임이 35 ms보다 길면 그 비율만큼 넓힌다)
    v152b: 티 액면은 그 표시 빠르기로 두 프레임 간격에 갈 수 있는 거리의 1.3배까지도 허용 — 막힌 다리가 0.8 s에 차는 동안(관 지름 8배/s) 계산 프레임이 한 번 멈추면 그 몫이 다음 걸음에 한 번에 들어온다(화면은 이어져 있음, 1회차 W4)
  W4 새 디자인, U자 액봉이 차는 동안(환류 관의 줄기가 고인 액에 덮이지 않아 보이는 구간): 환류 밸브를 여닫을 때 뜀 0
+ W5(v153) 새 디자인 · 모양: W3 장면에서 유출 · 초류 · 본류 관을 500칸으로 나눠 칸마다 모양(빔 · 흐르는 줄기 · 줄기 굵기 고인 액 · 가득 찬 단면)을 읽고,
+   같은 모양에서 같은 모양으로 한 프레임에 바뀐 이어진 칸의 길이가 W3과 같은 허용 길이를 넘는 곳 0. W3은 자리만 견줘서 같은 자리에서 흐르는 줄기가
+   고인 액으로 바뀌는 것(v141 ~ v152 — 밸브를 닫는 걸음에 밸브 앞 줄기가 한 프레임에 고인 액 색으로)을 못 봤다(사용자 12-04 "여기서 고쳐").
+   읽는 것은 새 디자인이 그 프레임에 내보낸 관 상태(DSF.pr.liq: a 줄기 · g 조각 · bs 고인 구간과 굵기). 환류 관은 밸브 앞이 가로 관이라 닫으면 줄기 깊이 층이 그 자리에 멈추는 것이 맞아(v142) 넣지 않는다.
+   v153c: 장면 끝에 '초류 · 유출 밸브를 6 s 닫아 고인 액이 관 시작까지 찬 뒤 0.3 s만 열고 다시 닫기'를 넣었다(v153 배포본 느린 화면 캡처에서 찾은 경우 — 그 전 장면에는 없었다).
 장면은 화면 조작(운전 패널 단추 · 밸브 줄 단추 · 스팀 게이지 · 화면 종류 고르기 · 빨리 감기)으로만 상태를 만들고 계산 상태는 읽기만 한다."""
 import json
 from 점검_막힌끝 import BOOTZ, _jump, _vb, _set
 
-SAMP = r"""(()=>{const D=window.__dt;window.__evt='start';const J=window.__J={hits:[],mx:{},n:0,dts:[],mis:[],nmis:0,err:null,stop:0,sc:{},shits:[],accel:(document.getElementById('accel')||{}).value,look:(D.DS&&D.DS.on)?'design':('lite/'+D.STYLE)};
+SAMP = r"""(()=>{const D=window.__dt;window.__evt='start';const J=window.__J={hits:[],mx:{},n:0,dts:[],mis:[],nmis:0,err:null,stop:0,sc:{},shits:[],lj:[],lmx:{},accel:(document.getElementById('accel')||{}).value,look:(D.DS&&D.DS.on)?'design':('lite/'+D.STYLE)};
 const norm=(ivs,L)=>{const a=ivs.filter(v=>v[1]>v[0]+1e-9).map(v=>[v[0]/L,v[1]/L]).sort((x,y)=>x[0]-y[0]),o=[];for(const v of a){const l=o[o.length-1];if(l&&v[0]<=l[1]+1e-4)l[1]=Math.max(l[1],v[1]);else o.push([v[0],v[1]])}return o};
 const sub=(A,B)=>{const o=[];for(const a of A){let s=a[0];for(const b of B){if(b[1]<=s)continue;if(b[0]>=a[1])break;if(b[0]>s)o.push([s,Math.min(a[1],b[0])]);s=Math.max(s,b[1]);if(s>=a[1])break}if(s<a[1])o.push([s,a[1]])}return o};
 const r4=(ivs)=>ivs.map(v=>[+v[0].toFixed(4),+v[1].toFixed(4)]);
@@ -58,17 +63,25 @@ const snap=()=>{const o={},g={},sc={},F=D.FILL||{},des=!!(D.DS&&D.DS.on);
   if(pl.neck)o['D.sC']=pl.neck.on?[[0,1]]:[],g['D.sC']=null;
   if(G.nk&&pl.neckF&&pl.neckF.h>0){const tf=Math.sqrt(2*pl.neckF.h/9.81);G.nk.forEach((s,i)=>{const a=s.ja!=null?s.ja:(G.njA||0),b=s.jb||0;o['D.nk'+i]=s.ms.visible&&a>b?[[b,a]]:[];g['D.nk'+i]=1/Math.max(0.02,tf)})}
   if(se&&se.geo){const d=2*se.geo.Ri,xr=Math.max(1e-6,se.geo.xo-se.geo.xe);sc['S.Yin']=[se.Yin/d,0.2];sc['S.Yout']=[se.Yout/d,0.2];sc['S.yT']=[se.yT>-1e8?se.yT/d:null,0.2,null,Math.max(4*se.geo.Ri,se.geo.yVp!=null?1.25*Math.abs(se.geo.invIn-se.geo.yVp)/0.8:0)/d];sc['S.pl']=[se.pl,null];sc['S.xh']=[(se.geo.xo-se.xh)/xr,null,se.ho/se.geo.Ri];sc['S.m']=[se.m/Math.max(1e-9,se.geo.mFull),null]}}
- return [o,g,sc]};
-let last=performance.now(),prev=null,psc=null;const tick=()=>{const now=performance.now(),dt=(now-last)/1000;last=now;try{const [cur,g,sc]=snap();J.n++;if(J.dts.length<20000)J.dts.push(+dt.toFixed(4));
+ /* v153 W5: 새 디자인 유출 · 초류 · 본류 관을 500칸으로 — 칸마다 모양(0 빔 · 1 흐르는 줄기 · 2 줄기 굵기 고인 액 · 3 가득 찬 단면, 겹치면 큰 수) */
+ const lk={};if(des&&D.DSF&&D.DSF.pr&&D.DSF.pr.liq){const NL=500;for(const k of ['P','F','M']){const d=D.DSF.pr.liq[k];if(!d)continue;const v=new Uint8Array(NL),put=(x0,x1,c)=>{const i0=Math.max(0,Math.round(x0*NL)),i1=Math.min(NL,Math.round(x1*NL));for(let i=i0;i<i1;i++)if(c>v[i])v[i]=c};
+   const a=d.a||[0,0];if(a[1]>a[0])put(a[0],a[1],1);for(const x of d.g||[])if(x[1]>x[0])put(x[0],x[1],1);for(const x of d.bs||[])if(x[1]>x[0])put(x[0],x[1],x[2]>=0.9?3:x[2]<0?2:3);lk[k]=v}}
+ return [o,g,sc,lk]};
+let last=performance.now(),prev=null,psc=null;const tick=()=>{const now=performance.now(),dt=(now-last)/1000;last=now;try{const [cur,g,sc,lk]=snap();J.n++;if(J.dts.length<20000)J.dts.push(+dt.toFixed(4));
   if(prev&&dt>0&&dt<0.25){for(const k in cur){const A=prev[k],B=cur[k];if(!A||!B||g[k]==null)continue;const lim=1.3*g[k]*(dt+(J.pdt||0))+0.006;
     for(const [kind,S] of [['+',sub(B,A)],['-',sub(A,B)]])for(const c of S){const len=c[1]-c[0];if(!J.mx[k]||len>J.mx[k][0])J.mx[k]=[+len.toFixed(4),+dt.toFixed(4),window.__evt,kind];
       if(len>lim&&J.hits.length<600)J.hits.push([+(now/1000).toFixed(3),+dt.toFixed(4),window.__evt,k,kind,r4([c])[0],+len.toFixed(4),+lim.toFixed(4),r4(A),r4(B),+(D.PR.t/3600).toFixed(4),k[1]==='.'&&k[0]!=='L'&&cur['L.'+k.slice(2)]?r4(cur['L.'+k.slice(2)]):null])}}
    /* 값 하나짜리(액면 높이 등): 한 프레임에 바뀐 크기의 최댓값을 적고, 한계가 있는 것만 뜀으로 센다 */
    if(psc)for(const k in sc){const a=psc[k],b=sc[k];if(!a||!b||a[0]==null||b[0]==null)continue;const dv=Math.abs(b[0]-a[0]);if(!J.sc[k]||dv>J.sc[k][0])J.sc[k]=[+dv.toFixed(4),+dt.toFixed(4),window.__evt,+a[0].toFixed(4),+b[0].toFixed(4),a[2]!=null?+a[2].toFixed(3):null];
      if(b[1]!=null&&dv>Math.max(b[1],b[1]*(dt+(J.pdt||0))/0.07,b[3]!=null?1.3*b[3]*(dt+(J.pdt||0)):0)&&J.shits.length<200)J.shits.push([window.__evt,k,+a[0].toFixed(4),+b[0].toFixed(4),+dt.toFixed(4)])}}
+  /* v153 W5: 같은 모양에서 같은 모양으로 바뀐 이어진 칸 — 길이가 W3과 같은 허용 길이를 넘으면 센다 */
+  if(J.plk&&dt>0&&dt<0.25)for(const k in lk){const A=J.plk[k],B=lk[k],gk=g['D.'+k];if(!A||!B||gk==null)continue;const NL=B.length,lim=1.3*gk*(dt+(J.pdt||0))+0.006;let j=0;
+    while(j<NL){if(A[j]!==B[j]){const p0=A[j],p1=B[j],j0=j;while(j<NL&&A[j]===p0&&B[j]===p1)j++;const len=(j-j0)/NL;if(!J.lmx[k]||len>J.lmx[k][0])J.lmx[k]=[+len.toFixed(4),+dt.toFixed(4),window.__evt,p0+'>'+p1];
+      if(len>lim&&J.lj.length<300)J.lj.push([window.__evt,k,p0+'>'+p1,+(j0/NL).toFixed(3),+len.toFixed(4),+lim.toFixed(4),+dt.toFixed(4)])}else j++}}
+  J.plk=lk;
   prev=cur;psc=sc;J.pdt=dt}catch(e){J.err=String(e&&e.stack||e)}if(!J.stop)requestAnimationFrame(tick)};requestAnimationFrame(tick);return 'sampler on'})()"""
 DUMP = ("(()=>{const J=window.__J;J.stop=1;const d=J.dts.slice().sort((a,b)=>a-b);return JSON.stringify({n:J.n,nh:J.hits.length,hits:J.hits.slice(0,8).map(h=>[h[2],h[3],h[4],h[5],h[6],h[7],h[1]]),mx:J.mx,nmis:J.nmis,mis:J.mis.slice(0,6),"
-        "sc:J.sc,nsh:J.shits.length,nneg:J.nneg||0,shits:J.shits.slice(0,8),err:J.err,accel:J.accel,look:J.look,dtm:d.length?d[d.length>>1]:null,dtx:d.length?d[d.length-1]:null})})()")
+        "sc:J.sc,nsh:J.shits.length,nneg:J.nneg||0,shits:J.shits.slice(0,8),lj:(J.lj||[]).length,ljs:(J.lj||[]).slice(0,8),lmx:J.lmx||{},err:J.err,accel:J.accel,look:J.look,dtm:d.length?d[d.length>>1]:null,dtx:d.length?d[d.length-1]:null})})()")
 FREE = ["eval", "(()=>{const b=document.querySelector('button[data-op=\"free\"]');if(b){b.click();return 'free click'}window.__dt.opSetMode('free');return 'free call'})()"]
 SEALW = "(async()=>{const D=window.__dt;for(let i=0;i<9000;i++){const m=(D.PR.sealM||0)/Math.max(1e-9,D.CUR.holdC||0);if(m>%s)break;await new Promise(r=>setTimeout(r,50))}return 'seal '+((D.PR.sealM||0)/Math.max(1e-9,D.CUR.holdC||0)).toFixed(3)+' t '+(D.PR.t/3600).toFixed(3)})()"
 
@@ -90,6 +103,9 @@ def _seq(tag, iso=False):
     a += _tv("M", True, 2500) + _tv("F", False, 900) + _tv("F", True, 900) + _tv("M", False, 2500) + _tv("M", True, 600) + _tv("M", False, 4000)
     a += _tv("F", False, 5000) + _tv("F", True, 700) + _tv("F", False, 700) + _tv("F", True, 5000)
     a += _tv("M", True, 400) + _tv("F", False, 3000) + _tv("F", True, 400) + _tv("M", False, 4000)
+    # v153c: 오래 닫아 고인 액이 관 시작까지 찬 뒤 0.3 s만 열고 다시 닫는다(흐름 표시가 켜지기 전 — 줄기가 고인 액에 다 잠겨 남은 줄기가 없음).
+    #  v153 12-05 00:54 빌드(배포 전)의 느린 화면 연속 캡처에서 찾음: 다시 닫는 걸음에 초류 관 시작 ~ 고인 액 위 끝(관 길이의 25 %)이 한 번에 줄기로 생겼다
+    for k in ("F", "P"): a += _tv(k, False, 6000) + _tv(k, True, 300) + _tv(k, False, 2000) + _tv(k, True, 4000)
     a += [_ev("끝"), ["wait", 600], tag("w_res", DUMP)]
     return a
 def _seal(tag):
@@ -136,3 +152,20 @@ def judge(g, add):
             "한 구간 길이 ≤ 1.3 × 빠르기 × (프레임 간격 + 앞 프레임 간격) + 관 길이의 0.6 %(가벼움 · 도면 = 관 길이 ÷ 0.6 s, 새 디자인 = max(관 길이 ÷ 1.2 s, 0.7 u/s), 줄기 = 전체 ÷ 0.6 s)"
             + (" · 상태 ↔ 덧관 어긋남 0" if i == "W1" else "") + (" · 음수가 든 점선 배열 0" if i == "W2" else "") + (" · 액면 움직임 ≤ 관 지름의 20 %(프레임이 35 ms보다 길면 비례해 넓힘) · 티 액면은 그 표시 빠르기(관 지름 1배 0.5 s, 막힌 다리가 차고 빠질 때 다리 길이 ÷ 0.8 s의 1.25배)로 두 프레임 간격에 갈 수 있는 거리의 1.3배까지도 허용" if look == "design" else "")
             + f" · 관 {list(need)}에서 바뀐 것이 읽힘(시험이 실제로 여닫음) · 프레임 ≥ {600 if i == 'W4' else 2500} · 화면 = {want_look}")
+    # v153 W5: 새 디자인 · 모양(W3 장면의 표본)
+    r = g("여닫기 새디자인", "w_res")
+    if r:
+        NM = {"0": "빔", "1": "흐르는 줄기", "2": "줄기 굵기 고인 액", "3": "가득 찬 단면"}
+        pr = lambda t: " → ".join(NM.get(c, c) for c in str(t).split(">"))
+        lmx = r.get("lmx") or {}; lj = r.get("ljs") or []; n = r.get("n") or 0
+        seen = [k for k in ("P", "F", "M") if k in lmx]
+        ok = r.get("err") is None and r.get("look") == "design" and n >= 2500 and r.get("lj") == 0 and len(seen) == 3
+        val = (f"프레임 {n}개 · 모양이 한 프레임에 크게 바뀐 곳 {r.get('lj')}곳"
+               + (f"(첫 곳: {lj[0][0]} · {lj[0][1]} {pr(lj[0][2])} 자리 {lj[0][3]} 길이 {lj[0][4]} > 허용 {lj[0][5]})" if lj else "")
+               + " · 관마다 한 프레임에 가장 길게 바뀐 이어진 칸(관 길이 대비): " + (", ".join(f"{k} {v[0]}({v[2]} · {pr(v[3])})" for k, v in sorted(lmx.items())) if lmx else "없음")
+               + f" · 바뀐 것이 읽힌 관 {seen}" + (f" · 오류 {r.get('err')}" if r.get("err") else ""))
+        add("W5", "여닫기(새 디자인 · 모양): 초류 · 유출 · 본류 밸브를 0.2 ~ 8 s 간격으로 닫고 열 때 관 속 액의 모양(흐르는 줄기 · 줄기 굵기 고인 액 · 가득 찬 단면)이 한 프레임에 바뀌지 않는다 — "
+            "밸브를 닫으면 밸브 앞 액은 닫힌 밸브에서부터 가득 찬 단면으로 차오르고, 다시 열면 위 끝부터 준다(사용자 12-02 '액이 배관에 갑자기생기거나하는건 절대있으면안되는건데' · 12-04 '여기서 고쳐'). "
+            "관을 500칸으로 나눠 칸마다 모양을 읽고 앞 프레임과 견줘, 같은 모양에서 같은 모양으로 바뀐 이어진 칸의 길이가 허용 길이를 넘는 곳 0. 읽는 것: 새 디자인이 그 프레임에 내보낸 관 상태(줄기 · 조각 · 고인 구간과 굵기)",
+            bool(ok), val,
+            "이어진 칸 길이 ≤ 1.3 × max(관 길이 ÷ 1.2 s, 0.7 u/s) × (프레임 간격 + 앞 프레임 간격) + 관 길이의 0.6 %(W3과 같다) · 유출 · 초류 · 본류 관에서 모양이 바뀐 것이 읽힘 · 프레임 ≥ 2500 · 화면 = design")
