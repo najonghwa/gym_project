@@ -9,7 +9,7 @@
  ST6 · ST7(v145) 승온 10분 뒤 자켓 85 ~ 90 ℃(액이 자켓 윗끝까지 잠기는 351 · 458 kg, 274 kg은 참고 ST6b) · 승온 중 자켓 최고 100 ~ 107 ℃(현장 DB 범위)
  승온 장면(ST1 · ST6 · ST7)은 초기 액 온도 35 ℃(v145 — 현장 DB 승온 시작 30 ~ 40 ℃의 가운데. 전에는 입력 기본값 25 ℃) · v146부터 입력 기본값도 35 ℃
  ST8(v146) 기본 레시피 운전('스팀 개도 레시피' 장면 — 입력 기본값 그대로): 처음 내부 온도 = 기본 초기 액 35 ℃ · 승온 10분 뒤 자켓 85 ~ 90 ℃
- ST5 본류 개도 26 ~ 27 %일 때 내부 98 ~ 101 ℃ — 증기압식 상수 A(v139부터 기본 12.41, 사용자 결정 2026-11-24)에 달려 있다
+ ST5 본류 개도 26 ~ 27 %일 때 내부 98 ~ 101 ℃ — 증기압식 상수(v155: 2024 문헌 + 현장 본류)에 달려 있다
  참고 줄: 개도 50 %(319 kg) 승온 속도 — 현장 기록 한 건과 견준다(그 값은 사내 문서에만 둔다)
 장면은 화면 조작(입력칸 · 빨리 감기)으로만 상태를 만들고 계산 상태는 읽기만 한다."""
 import json
@@ -78,9 +78,12 @@ def judge(g, add):
         Tcut = None
         if 2 in st:
             near = min(H, key=lambda h: abs(h[0] - st[2] * 3600)) if H else None; Tcut = near[1] if near else None
+        end_t = next((x["t"] for x in r if x["stop"]), None)
         def stage_mv(s):
-            t0 = st.get(s); t1 = st.get(s + 1)
-            v = [h[6] for h in H if t0 is not None and h[0] >= t0 * 3600 + 60 and (t1 is None or h[0] < t1 * 3600 - 60)]
+            # v155: 단계 앞뒤에서 빼는 폭 = min(60 s, 단계 길이의 1/4) — ② 전환류가 U자관이 차는 1.5분이라 60 s씩 빼면 비었다. ④는 정지 시각까지(홀드업이 흘러내리는 동안 기록된 정지 뒤 점은 "끝 0 %"로 따로 본다)
+            t0 = st.get(s); t1 = st.get(s + 1) if st.get(s + 1) is not None else (end_t if s == 4 else None)
+            mg = 60 if t0 is None or t1 is None else min(60, (t1 - t0) * 3600 / 4)
+            v = [h[6] for h in H if t0 is not None and h[0] >= t0 * 3600 + mg and (t1 is None or h[0] < t1 * 3600 - mg)]
             return (min(v), max(v)) if v else (None, None)
         m1, m2, m3, m4 = stage_mv(1), stage_mv(2), stage_mv(3), stage_mv(4)
         ok = (m1[0] is not None and abs(m1[0] - 70) < 0.6 and abs(m1[1] - 70) < 0.6 and Tcut is not None and 90 <= Tcut <= 100 and m2[0] is not None and abs(m2[0] - 26) < 0.6 and abs(m2[1] - 26) < 0.6
@@ -98,7 +101,7 @@ def judge(g, add):
         V4, T4, mv4 = avg(4, lambda h: (h[4] or 0) + (h[5] or 0)), avg(4, lambda h: h[1]), avg(4, lambda h: h[6])
         if V4 is not None:
             add("ST4", "본류 개도 26 ~ 27 %일 때 증발(환류 + 유출) 9 ~ 11 kg/h(구간 평균)", bool(mv4 is not None and 26 - 0.01 <= mv4 <= 27 + 0.01 and 9 <= V4 <= 11), f"개도 {mv4:.1f} % · 증발 {V4:.2f} kg/h", "9 ~ 11")
-            add("ST5", f"본류 개도 26 ~ 27 %일 때 내부 98 ~ 101 ℃(구간 평균) — 증기압식 상수 A {f['A']}(v139 기본 12.41 = DB 맞춤)", bool(mv4 is not None and 26 - 0.01 <= mv4 <= 27 + 0.01 and 98 <= T4 <= 101), f"개도 {mv4:.1f} % · 내부 {T4:.1f} ℃", "98 ~ 101")
+            add("ST5", f"본류 개도 26 ~ 27 %일 때 내부 98 ~ 101 ℃(구간 평균) — 증기압식 상수 A {f['A']}(기본값 = 현장 본류 관계에 맞춘 값)", bool(mv4 is not None and 26 - 0.01 <= mv4 <= 27 + 0.01 and 98 <= T4 <= 101), f"개도 {mv4:.1f} % · 내부 {T4:.1f} ℃", "98 ~ 101")
         # v146 ST8: 기본 레시피 운전(입력 기본값 그대로 — 이 장면은 초기 액 온도를 정하지 않는다). hist = [공정 s, 내부, 탑, 자켓, 환류, 유출, 개도]
         h0 = H[0] if H else None; j10 = None
         for a9, b9 in zip(H, H[1:]):

@@ -57,6 +57,7 @@ def scenarios(scen, tag, BOOT, jump, SHOTS):
     return S
 
 # ---------- 따로 계산 ----------
+CPHF_A, CPHF_B = 8.32, 3072.4      # v155: CpHf 증기압식 기본 상수(2024 문헌 60 ℃ · 0.13 torr + 현장 본류 6배치, A는 시뮬레이터 본류를 현장 관계에 맞춘 값). 시뮬레이터 기본값을 바꾸면 여기도 바꾼다
 STEAM = {50: 2382.0, 100: 2256.4, 120: 2202.1, 150: 2113.7, 180: 2014.2, 200: 1939.7}   # 포화 증기 증발열 kJ/kg (IAPWS-IF97 증기표)
 def colebrook(Re, rr):
     f = 0.02
@@ -70,10 +71,10 @@ def judge(g, add):
         add("I1", "스팀 증발열 = 증기표(50~200 ℃ 여섯 점)", e < 0.005, f"최대 차 {e * 100:.2f} %", "< 0.5 %")
         a = d["antB"]; A_, B_, C_ = a["A"], a["B"], a.get("C", 273.15)
         e = max(abs(v / 10 ** (A_ - B_ / (T + C_)) - 1) for T, v in zip(d["pvT"], d["pv"])); p84 = d["pv"][1]
-        # v141: 상수 A는 현장 기록 맞춤값 12.41(사용자 결정 2026-11-24, 입력칸 pvA). 문헌 한 점(84 ℃ 0.1 torr)은 옛 A 11.87의 기준이라 참고 줄로 남긴다
-        add("I2", "CpHf 증기압 = 앙투안 식 직접 계산 · 상수 A = 현장 기록 맞춤값 12.41(B 4597)", e < 0.005 and abs(A_ - 12.41) < 1e-6 and abs(B_ - 4597) < 1e-6, f"최대 차 {e * 100:.3f} % · A {A_} · B {B_}", "< 0.5 % · A 12.41 · B 4597")
-        t01 = B_ / (A_ - math.log10(0.1)) - C_
-        add("I2", "참고: 제조사 SDS 한 점(84 ℃ 0.1 torr)과의 차 — A 12.41은 내부 온도 · 증발을 현장 기록에 맞춘 값이라 SDS 점과 어긋난다(사용자 확인 대기)", None, f"84 ℃ {p84:.4f} torr · 0.1 torr가 되는 온도 {t01:.1f} ℃(SDS 84 ℃와 {84 - t01:.1f} ℃ 차)", "-")
+        # v155: 상수 = 2024 문헌(H. Oike 외) 60 ℃ · 0.13 torr와 현장 본류 6배치로 정한 B, 시뮬레이터 본류를 현장 관계에 맞춘 A(입력칸 pvA)
+        add("I2", f"CpHf 증기압 = 앙투안 식 직접 계산 · 상수 A {CPHF_A} · B {CPHF_B:,}(2024 문헌 + 현장 본류)", e < 0.005 and abs(A_ - CPHF_A) < 1e-6 and abs(B_ - CPHF_B) < 1e-6, f"최대 차 {e * 100:.3f} % · A {A_} · B {B_}", f"< 0.5 % · A {CPHF_A} · B {CPHF_B:,}")
+        p60 = 10 ** (A_ - B_ / (60 + C_))
+        add("I2", "참고: 2024 문헌 한 점(60 ℃ · 0.13 torr)과의 차", None, f"60 ℃ {p60:.4f} torr(문헌 0.13 torr의 {p60 / 0.13:.2f}배)", "-")
         e = max(abs(v - (B_ / (A_ - math.log10(P)) - C_)) for P, v in zip(d["tbP"], d["tb"]))
         add("I3", "끓는점 = 증기압 식의 역(0.05~5 torr)", e < 0.05, f"최대 차 {e:.3f} ℃", "< 0.05 ℃")
         ecc = math.sqrt(0.75); ex = math.pi * 0.35 ** 2 * (1 + 0.25 / ecc * math.atanh(ecc))
@@ -158,7 +159,7 @@ def _rlow(a, b, c):
 def _leak(a, b, c):
     ka = (a["Pcond"] - a["Pset"]) / a["leak"]; kb = (b["Pcond"] - b["Pset"]) / b["leak"]
     dt = b["t_h"] - a["t_h"]; lost = a["m"] - b["m"]; usual = a["D"] * dt      # 그동안 정제기에서 빠진 양 · 평소 유출이면 빠졌을 양
-    tsat = lambda P: 4597 / (11.87 - math.log10(P)) - 273.15                    # CpHf 증기압식의 역(따로 계산). 증기압식을 바꾸면 여기도 바꾼다
+    tsat = lambda P: CPHF_B / (CPHF_A - math.log10(P)) - 273.15                # CpHf 증기압식의 역(따로 계산). 증기압식을 바꾸면 위 CPHF_A · CPHF_B도 바꾼다
     if b["V"] > 0.05: state = b["Pstill"] > b["Ptop"] > b["Pcond"] and abs(b["Tpot"] - tsat(b["Pstill"])) < 0.3   # 다시 끓고 있으면: 압력은 정제기 > 꼭대기 > 펌프 쪽, 액 온도 = 그 압력의 끓는점
     else: state = b["Tpot"] < b["Tbub"]                                           # 아직 멈춰 있으면: 액 온도 < 끓는점
     return (b["Pcond"] > 5 * a["Pcond"] and abs(kb / ka - 1) < 0.35 and lost < 0.2 * usual and b["Tpot"] > a["Tpot"] and state and c["Pcond"] < 1.5 * a["Pcond"] and c["V"] > 0.5 * a["V"],

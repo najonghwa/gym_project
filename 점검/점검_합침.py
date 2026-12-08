@@ -6,6 +6,7 @@
 항목 번호 M1~M21은 요구목록.md (M)절, N1~N7은 (N)절(추가 점검 문서와 운전 개념, 2026-11-18), P1~P9는 (P)절(화면 지적 · 후류 정의 · PIMS 태그, 2026-11-19)과 같다.
 v131(2026-11-21): V1~V9는 (V)절(진공 흐름 보기 · 2차 응축기 부하 · 스팀 밸브 옆 개도 게이지). 값만이 아니라 화면 그림의 화소 · 가려짐까지 본다.
 """
+from 점검_공식 import CPHF_A, CPHF_B      # v155: CpHf 증기압식 기본 상수
 import json, math, re
 
 # ---------- 변경내역에서 옮겨 적은 기대값 ----------
@@ -66,7 +67,7 @@ JS_LQ = r"""(()=>{const D=window.__dt,e=document.getElementById('hqMode');return
 
 JS_END = r"""(()=>{const D=window.__dt,P=D.PR,p=D.CUR,R=P.rcp||{},H=P.hist,st=P.rcpStages||[];const tOf=(n)=>{const s=st.find(x=>x.st===n);return s?s.t:null;};const t3=tOf(3),t4=tOf(4);
 const avg=(a,b,k)=>{const w=H.filter(r=>r.t>=a&&r.t<=b&&r[k]!=null);return w.length?w.reduce((x,r)=>x+r[k],0)/w.length:null;};
-const lateOp=(P.ops||[]).find(o=>o.text.indexOf('유출')>=0&&o.text.indexOf('아래)')>=0),tL=lateOp?lateOp.t:null,tE=P.t;
+const lateOp=(P.ops||[]).find(o=>o.text.indexOf('유출')>=0&&o.text.indexOf('아래)')>=0),tL=lateOp?lateOp.t:null,tE=window.__tStop!=null?window.__tStop:P.t;
 return JSON.stringify({stopped:!!P.stopped,why:P.why||'',t:P.t/3600,m:P.m,m0:P.m0,h:P.h,fore:P.ves.fore.A+P.ves.fore.B,main:P.ves.main.A+P.ves.main.B,rho:P.mix.rho,C:p.C,Dimp:p.D,T:p.T,type:p.type,head:p.head,st:R.st,
 late:!!R.late,lateAt:R.lateAt,dT:R.dT,rT:R.rT,hMin:D.fn.hMin(p),stages:st.map(x=>[x.st,+(x.t/3600).toFixed(2)]),tLate:tL!=null?tL/3600:null,
 Rfore:t3!=null&&t4!=null?avg(t3+3600,t4,'Rf'):null,Dfore:t3!=null&&t4!=null?avg(t3+3600,t4,'Pd'):null,Rmain:t4!=null&&tL!=null?avg(t4+4*3600,tL,'Rf'):null,Dmain:t4!=null&&tL!=null?avg(t4+4*3600,tL,'Pd'):null,Dlate:tL!=null?avg(tL+2*3600,tE-600,'Pd'):null,Rlate:tL!=null?avg(tL+2*3600,tE-600,'Rf'):null,
@@ -243,6 +244,7 @@ def violet_px(img, x, y, r, iso):
             if (R >= 85 and G >= 75 and B >= 125 and R >= G and B - G >= 45) if iso else (R >= 195 and G >= 180 and B >= 235 and B - G >= 30 and R - G >= 5): n += 1
     return n
 
+JS_DRAIN0 = r"""(()=>{const D=window.__dt,P=D.PR,d=D.DRAIN;if(P.stopped)window.__tStop=d?P.t-d.t:P.t;return JSON.stringify({stopped:!!P.stopped,t:P.t,why:P.why||'',d:d?{m0:d.m0,tau:d.tau,L0:d.L0,R0:d.R0,t:d.t,f:d.f,phi:d.phi}:null})})()"""   # v155: 정지 직후 흘러내림 상태
 def jumpS(h):   # 배치가 먼저 끝나면(가열 정지) 거기서 멈춘다
     return [["eval", f"window.__dt.startJump('at',{h});1"],
             ["until", f"(()=>{{const D=window.__dt,P=D.PR;return !!(P&&!D.TURBO&&(P.t>={h}*3600-120||P.stopped))}})()", 1500000], ["wait", 1500]]
@@ -255,7 +257,8 @@ def scenarios(scen, tag, BOOT, jump, SHOTS):
                                              tag("m2", JS_M2), ["wait", 1500], tag("p2ov", JS_P2OV), ["shot", str(SHOTS / "합침_2D_3h.png")]]),
          scen("합침 화질 가볍게", BOOT + [tag("lq", JS_LQ)], q="lq=1"),
          scen("합침 운전 패널", rec + jump(4) + [["wait", 2000], ["eval", "(()=>{const f=document.querySelector('.op-fold');if(f)f.click();return f?1:0})()"], ["wait", 2500], tag("op", JS_OP), ["shot", str(SHOTS / "합침_운전패널_4h.png")]]),
-         scen("합침 배치 끝", rec + jumpS(90) + [tag("end", JS_END)]),
+         scen("합침 배치 끝", rec + jumpS(90) + [tag("end0", JS_DRAIN0), ["eval", "(()=>{const a=document.getElementById('accel');a.value='1000';a.dispatchEvent(new Event('change',{bubbles:true}));return 1})()"],
+                                               ["until", "(()=>{const P=window.__dt.PR;return !!(P&&P.stopped&&!P.drainSt)})()", 300000], ["wait", 500], tag("end", JS_END)]),   # v155: 홀드업이 다 흘러내린 뒤 읽는다
          scen("v126 후류 규칙", rec + [["eval", "(()=>{const e=document.getElementById('rcpTailKg');e.value='40';return e.value})()"]] + jumpS(90) + [tag("end40", JS_END)]),
          scen("v128 U자 액봉", BOOT + [["eval", "window.__dt.opSetMode('free');1"], ["wait", 1500]] + jump(2.3) + [["wait", 4000], tag("us0", JS_US), ["eval", "window.__dt.setValve('R',false);1"], ["wait", 350], tag("usA", JS_US), ["wait", 6000], tag("us1", JS_US),
                                     ["shot", str(SHOTS / "v128_U자_환류닫음.png"), "#stage", 3, [480, 110, 190, 130]], ["eval", "window.__dt.setValve('R',true);1"], ["wait", 5000], tag("us2", JS_US),
@@ -311,7 +314,7 @@ def judge(g, add):
         add("M5", "증기관 부속 상당 길이 = 내경 × (엘보 30 + 티 분기 60 + 티 직진 20 + 게이트 8 + 글로브 340)", abs(d["Lfit"] / Lf - 1) < 1e-6 and c["nTeeR"] == 1, f"시뮬 {d['Lfit']:.4f} m · 따로 {Lf:.4f} m(직진 티 {c['nTeeR']}개)", "같음(직진 티 1개 포함)")
         r = d["rev"]
         if r:
-            tb = r["B"] / (r["A"] - math.log10(0.1)) - r["C"]; ratio = 10 ** (r["A"] - r["B"] / (85 + r["C"])) / 10 ** (12.41 - 4597 / (85 + 273.15))   # v141f: CpHf 상수 A 12.41(사용자 결정 2026-11-24, 전 11.87)
+            tb = r["B"] / (r["A"] - math.log10(0.1)) - r["C"]; ratio = 10 ** (r["A"] - r["B"] / (85 + r["C"])) / 10 ** (CPHF_A - CPHF_B / (85 + 273.15))   # v155: CpHf 기본 상수(점검_공식.py의 CPHF_A · CPHF_B)
             ok = abs(r["A"] - 11.89) < 1e-9 and abs(r["B"] - 4141) < 1e-9 and abs(d["revTb"] - tb) < 0.05 and abs(d["revP85"] / d["cpP85"] / ratio - 1) < 0.01 and "tdmahf_rev" in d["subOpts"] and "tdmahf" in d["subOpts"]
             add("M6", "비교용 물질 'TDMAHf 검토서 증기압'(A 11.89 · B 4141), 기본 TDMAHf는 그대로", ok, f"0.1 torr 끓는점 {d['revTb']:.2f} ℃(따로 {tb:.2f}) · 85 ℃ 증기압 ÷ CpHf = {d['revP85'] / d['cpP85']:.1f}배(따로 {ratio:.1f})", "식 직접 계산과 같음")
         else: add("M6", "비교용 물질 'TDMAHf 검토서 증기압'", False, "물질 표에 없음", "있음")
@@ -387,9 +390,15 @@ def judge(g, add):
         add("N3", "운전 개념: 참고 — 환류(나머지)와 스팀 개도 · 내부 온도(초류 · 본류 구간 평균)", None,
             f"환류 초류 {f2(z['Rfore'])} · 본류 {f2(z['Rmain'])} kg/h(운전 개념의 환류 4는 설정 칸에만 남음) · 스팀 개도 초류 {f2(z['mvFore'])} · 본류 {f2(z['mvMain'])} % · 내부 초류 {f2(z.get('Tfore'))} · 본류 {f2(z.get('Tmain'))} ℃", "참고")
         left = z["m0"] - z["fore"] - z["main"]; byTail = "후류" in z["why"]; byStop = "액위 하한" in z["why"]
-        add("P8", "배치 끝 = 후류(기본 조건): 투입 − 초류 − 본류 = 후류 30 kg(사용자 11-19 '300 · 초류 30 · 후류 30이면 본류 240'), 초류 30 kg", z["stopped"] and (byTail or byStop) and abs(left - 30) < 0.5 and abs(z["fore"] - 30) < 1.0,
-            f"{z['t']:.1f} h에 끝 · 초류 {z['fore']:.1f} · 본류 {z['main']:.1f} kg → 투입 − 초류 − 본류 = {left:.1f} kg(끝난 뒤 정제기 {z['m']:.1f} kg) · 사유 '{z['why'][:70]}'",
-            "30 ± 0.5 kg · 초류 30 ± 1 · 사유 후류(가열 정지 액위가 먼저 오면 그때도 30 ± 0.5)")
+        # v155: 초류 받기는 ④ 전환 때의 초류 탱크 무게로 본다. 그 뒤 초류 탱크에는 2차 응축기 응축액만 든다(현장 DB 본류 중 0.002 ~ 0.05 kg/h — 상수를 바꾼 v155에서 평균 0.030 kg/h × 본류 약 50 h = 1.5 kg)
+        _o4 = [o for o in (z.get("ops") or []) if "④ 본류 시작" in o]; _m4 = re.search(r"초류 ([0-9.]+) kg", _o4[0]) if _o4 else None
+        cut = float(_m4.group(1)) if _m4 else None; t4 = float(_o4[0].split("h")[0]) if _o4 else None
+        gain = (z["fore"] - cut) if cut is not None else None; hrs = (z["t"] - t4) if t4 is not None else None
+        add("P8", "배치 끝 = 후류(기본 조건): 투입 − 초류 − 본류 = 후류 30 kg(사용자 11-19 '300 · 초류 30 · 후류 30이면 본류 240'), 초류 받기 30 kg(④ 전환 때 — 그 뒤 초류 탱크에는 2차 응축기 응축액만 든다)",
+            z["stopped"] and (byTail or byStop) and abs(left - 30) < 0.5 and cut is not None and abs(cut - 30) < 1.0 and -0.05 <= gain <= 0.05 * hrs + 0.05,
+            f"{z['t']:.1f} h에 끝 · 초류 받기 {cut} kg(④ {t4} h) → 끝 {z['fore']:.1f} kg" + (f"(본류 동안 2차 응축기에서 {gain:.2f} kg = {gain / max(1e-6, hrs):.3f} kg/h)" if gain is not None else "")
+            + f" · 본류 {z['main']:.1f} kg → 투입 − 초류 − 본류 = {left:.1f} kg(끝난 뒤 정제기 {z['m']:.1f} kg) · 사유 '{z['why'][:70]}'",
+            "30 ± 0.5 kg · 초류 받기 30 ± 1 · 그 뒤 초류 탱크 증가 ≤ 현장 2차 응축기 유입 상한 0.05 kg/h × 본류 시간 · 사유 후류(가열 정지 액위가 먼저 오면 그때도 30 ± 0.5)")
         add("N7", "현장 그래프(2026-03-09 배치)와 견줌(참고): 본류 내부 · 탑 · 응축액 출구 온도, 단계 길이", None,
             f"시뮬 본류 내부 {f2(z['Tmain'])} · 탑 {f2(z['ThMain'])} · 응축액 {f2(z['T1main'])} · 자켓 {f2(z.get('TjeMain'))} ℃ / 현장 약 100 · 86~87 · 46 · 100(화면) ℃ · 시뮬 승온~끝 {z['t']:.0f} h / 현장 약 82 h", "참고(증기압식·탑 온도계 자리·스팀 밸브는 DB로 맞춘다)")
 
@@ -515,10 +524,17 @@ def judge(g, add):
         else:
             add("U4", "도면: 흐름이 멈춘 점은 바로 꺼지지 않고 1초 동안 흘러가며 옅어진다", fd["on0"] and not fd["on1"] and abs(fd["o2"] - fd["o1"]) > 1 and 0.02 < fd["a2"] < 0.98 and fd["a3"] < 0.05 and abs(fd["o4"] - fd["o3"]) < 1e-9,
                 f"멈춘 뒤 0.35 s 불투명도 {fd['a1']:.2f} → 0.65 s {fd['a2']:.2f} → 1.85 s {fd['a3']:.2f} · 그동안 점 이동 {abs(fd['o2'] - fd['o1']):.0f} · 다 옅어진 뒤 이동 {abs(fd['o4'] - fd['o3']):.0f}", "옅어지는 동안 이동 · 끝나면 멈춤")
+    e0 = g("합침 배치 끝", "end0")
+    if e0 and e0.get("stopped"):
+        d = e0.get("d") or {}
+        okd = bool(d) and d["L0"] >= 0.05 and abs(d["tau"] - d["m0"] / d["L0"] * 3600) < 1e-6 and "흘러내린다" in e0["why"] and 0 < d["f"] <= 1
+        add("S5", "배치 끝: 컬럼 · 응축기 홀드업은 한 걸음에 옮기지 않고 액막 식으로 흘러내린다 — M(t) = M0 ÷ √(1 + 2t ÷ τ0), τ0 = M0 ÷ L0(L0 = 정지 순간 컬럼 아래 액). 발표 영상 '끝부분이 버그처럼 이상하다'(12-08, v155)",
+            okd, (f"정지 직후 M0 {d['m0']:.2f} kg · L0 {d['L0']:.1f} kg/h → τ0 {d['tau']:.1f} s · 지난 시간 {d['t']:.0f} s · 남은 비 {d['f']:.3f} · 사유 글 '흘러내린다' {'있음' if '흘러내린다' in e0['why'] else '없음'}" if d else f"흘러내림 상태 없음 · 사유 '{e0['why'][-80:]}'"),
+            "τ0 = M0 ÷ L0 · 남은 비 0 ~ 1 · 글 있음")
     en = g("합침 배치 끝", "end")
     if en:
         res = en["m0"] - en["fore"] - en["main"] - en["m"]
-        add("S4", "배치 끝: 환류 U자 액봉에 든 액(0.55 kg)은 관에 남고 정제기로 흘러내리지 않음(물질 수지: 투입 = 초류 + 본류 + 정제기 + U자)", abs(res - 0.55) < 0.05 and "U자 액봉" in en["why"],
+        add("S4", "배치 끝: 환류 U자 액봉에 든 액(0.55 kg)은 관에 남고 정제기로 흘러내리지 않음(물질 수지: 투입 = 초류 + 본류 + 정제기 + U자 — v155: 홀드업이 다 흘러내린 뒤)", abs(res - 0.55) < 0.05 and "U자 액봉" in en["why"],
             f"투입 {en['m0']:.1f} − 초류 {en['fore']:.2f} − 본류 {en['main']:.2f} − 정제기 {en['m']:.2f} = {res:.2f} kg · 끝 글에 'U자 액봉' {'있음' if 'U자 액봉' in en['why'] else '없음'}", "0.55 ± 0.05 kg · 글 있음")
     e = g("v126 화면", "geo")
     if e and e.get("packY0") is not None:
