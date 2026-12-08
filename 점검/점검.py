@@ -17,6 +17,7 @@ import 점검_스팀 as SV   # v138s: 스팀 개도 레시피 · 밸브 → 자�
 import 점검_막힌끝 as Z   # v149: 막힌 끝(가득 찬 받는 탱크로는 떨어지지 않는다) · 액면 기포 — 장면 이름이 '막힌 끝'으로 시작(--only "막힌 끝")
 import 점검_낙하 as NF   # v150: 떨어지는 액(목관 끝 줄기 · 방울, 받는 탱크 줄기, 환류 관 방울) — 장면 이름이 '낙하'로 시작(--only "낙하")
 import 점검_여닫기 as WT   # v152: 밸브 빠른 여닫기(관 속 액이 한 프레임에 생기거나 사라지지 않음 — 구간 단위로 견줌) — 장면 이름이 '여닫기'로 시작(--only "여닫기")
+import 점검_흐름표시 as FD   # v154: 흐름 표시(레시피 ② → ③ = 환류 U자관 가득 · 고배속 · 시간 막대 · 세로 줄기 굵기 · 1차 냉매 온도 상승) — 장면 이름이 '흐름표시'로 시작(--only "흐름표시")
 
 HERE = pathlib.Path(__file__).resolve().parent
 def _drive():   # 브라우저를 움직이는 도구: 같은 폴더 도구/drive.mjs(사내망용 사본, MIT) → 개발 PC의 anatomy 스킬
@@ -435,7 +436,7 @@ XDS_VLV = r"""(()=>{const D=window.__dt,S=D.DS,M=S.M||{},vo=M.vOpen,vs=M.vShut,L
 # v142 Y20: 정제기 위 김 — 깔때기(모이는 정도 K · 무늬 자리 끝 = 높이 1일 때 노즐에서의 무늬 자리) · 재질(uFun · 둘레 무늬 결 rad) · 보임
 XDS_FUN = r"""(()=>{const D=window.__dt,E=D.DSF.V.head;if(!E)return JSON.stringify({none:1});return JSON.stringify({parts:E.parts.map(p=>{const g=p.ms.geometry,f=g.userData&&g.userData.funnel,u=p.mt.uniforms;return {K:f?f.K:null,top:f?+f.top.toFixed(4):null,vr:f&&f.r1>0?+Math.pow(f.r0/f.r1,2/3).toFixed(2):null,aX:!!g.attributes.aX,fun:u.uFun?u.uFun.value:null,rad:u.uRad.value,vis:p.ms.visible?1:0,r0:f?+f.r0.toFixed(4):null,r1:f?+f.r1.toFixed(4):null,net:u.uNet?u.uNet.value:null,i0:u.uI0?+u.uI0.value.toFixed(4):null,kv:u.uKv?u.uKv.value:null}}),d:+E.d.toFixed(3)})})()"""
 # v143 Y21: 흐름 잇기 — 흐르는 관(C · P · F · FL · M)의 위상 · 무늬 자리 배율 · 시작 X · 빠르기 · 길이, 초류 탱크 줄기(위 끝 굵기 배율 · 시작 X · 위상 · 가속 · 줄기 반지름), 들어오는 관 끝 관 속 액 반지름, 티 기둥
-XDS_NET = r"""(()=>{const D=window.__dt,X=D.DSF,L=X.L,r=(v)=>v==null||!isFinite(v)?null:+(+v).toFixed(5),u=(k)=>L&&L[k]&&L[k].parts.length?L[k].parts[0].mt.uniforms:null,ch={};for(const k of ["C","P","F","FL","M"]){const U=u(k);if(!U||!U.uVi)continue;ch[k]={ph:r(U.uPh.value),vi:r(U.uVi.value),x0:r(U.uX0.value),spd:r(U.uSpeed.value),len:r(L[k].len)}}const lp=L&&L.FL?L.FL.parts[L.FL.parts.length-1]:null,rP=lp?lp.Ri*Math.sqrt(Math.max(0,Math.min(1,lp.mt.uniforms.uFill.value))):null,fs=X.rv&&X.rv.fore,fu=fs?fs.mt.uniforms:null;const rv=fs&&fs.ms.visible&&fu.uVi?{k0:r(fu.uK0.value),x0:r(fu.uX0.value),ph:r(fu.uPh.value),vi:r(fu.uVi.value),acc:r(fu.uAcc.value),rS:r(fs.ms.scale.x),rP:r(rP)}:null;const T=X.sU&&X.sU.teeMs?X.sU.teeMs.material.uniforms:null;return JSON.stringify({G:r(X.G),ch,rv,tee:T&&T.uVi?{vi:r(T.uVi.value),x0:r(T.uX0.value),ph:r(T.uPh.value),bv:r(T.uBv.value),phc:r(T.uPhC.value),vip:r(T.uViP.value)}:null,net:X.net||null})})()"""
+XDS_NET = r"""(()=>{const D=window.__dt,X=D.DSF,L=X.L,r=(v)=>v==null||!isFinite(v)?null:+(+v).toFixed(5),u=(k)=>L&&L[k]&&L[k].parts.length?L[k].parts[0].mt.uniforms:null,ch={};for(const k of ["C","P","F","FL","M"]){const U=u(k);if(!U||!U.uVi)continue;ch[k]={ph:r(U.uPh.value),vi:r(U.uVi.value),x0:r(U.uX0.value),spd:r(U.uSpeed.value),len:r(L[k].len)}}const lp=L&&L.FL?L.FL.parts[L.FL.parts.length-1]:null,rP=lp?(()=>{const f=Math.max(0,Math.min(1,lp.mt.uniforms.uFill.value)),tg=lp.P&&lp.P.path?lp.P.path.getTangentAt(1):null,hh=tg?Math.pow(1-Math.abs(tg.y),1.5):0,kv=0.62+0.38*f*f;return lp.Ri*Math.sqrt(f)*(kv+(1-kv)*hh)})():null,fs=X.rv&&X.rv.fore,fu=fs?fs.mt.uniforms:null;const rv=fs&&fs.ms.visible&&fu.uVi?{k0:r(fu.uK0.value),x0:r(fu.uX0.value),ph:r(fu.uPh.value),vi:r(fu.uVi.value),acc:r(fu.uAcc.value),rS:r(fs.ms.scale.x),rP:r(rP)}:null;const T=X.sU&&X.sU.teeMs?X.sU.teeMs.material.uniforms:null;return JSON.stringify({G:r(X.G),ch,rv,tee:T&&T.uVi?{vi:r(T.uVi.value),x0:r(T.uX0.value),ph:r(T.uPh.value),bv:r(T.uBv.value),phc:r(T.uPhC.value),vip:r(T.uViP.value)}:null,net:X.net||null})})()"""
 # v144 Y23: 김 띠 잇기 — 띠마다 길이 · 보임, 겹마다 김 사슬 값(uNet · 시작 무늬 자리 uX0 · 빠르기 역수 uI0 → uI1 · 공용 위상 uG · 무늬 결 uKv · 씨앗 · 깔때기 무늬 자리 끝)
 XDS_VNET = r"""(()=>{const D=window.__dt,F=D.DSF,V=F.V,r=(v)=>v==null||!isFinite(v)?null:+(+v).toFixed(5);if(!V||!V.head)return JSON.stringify({none:1});const b={};for(const k of ["head","neck","col","V","bon","tub","T2","C2","S","rfx"]){const E=V[k];if(!E)continue;b[k]={len:r(E.len),vis:E.parts.some(p=>p.ms.visible)?1:0,p:E.parts.slice(0,2).map(p=>{const u=p.mt.uniforms,f=p.ms.geometry.userData&&p.ms.geometry.userData.funnel;return {net:u.uNet?u.uNet.value:null,x0:u.uX0?r(u.uX0.value):null,i0:u.uI0?r(u.uI0.value):null,i1:u.uI1?r(u.uI1.value):null,g:u.uG?r(u.uG.value):null,kv:u.uKv?r(u.uKv.value):null,seed:u.uSeed.value,top:f?r(f.top):null}})}}return JSON.stringify({G:r(F.GV),b})})()"""
 # v144 Y24: 목관 끝 → 정제기 액 — 노즐 끝 둘레 방울 자리 · 맺힌 방울 · 공중 방울(수 · 빠르기 최소 · 최대 · 노즐 가운데에서 거리) · 목관 액막 무늬 빠르기 · 떨어지는 높이
@@ -585,6 +586,7 @@ def build_scenarios():
     S += Z.scenarios(scen, tag)   # v149: 막힌 끝 · 액면 기포
     S += NF.scenarios(scen, tag)   # v150: 떨어지는 액
     S += WT.scenarios(scen, tag)   # v152: 밸브 빠른 여닫기
+    S += FD.scenarios(scen, tag)   # v154: 흐름 표시
     return S
 
 # >>> 표현 옵션(--look · --sim) 시작
@@ -828,6 +830,7 @@ def main():
     Z.judge(lambda s, t: (out.get(s) or {}).get("res", {}).get(t), lambda i, n, ok, v, c: R.append({"id": i, "name": n, "ok": ok, "val": v, "crit": c}))   # v149
     NF.judge(lambda s, t: (out.get(s) or {}).get("res", {}).get(t), lambda i, n, ok, v, c: R.append({"id": i, "name": n, "ok": ok, "val": v, "crit": c}))   # v150
     WT.judge(lambda s, t: (out.get(s) or {}).get("res", {}).get(t), lambda i, n, ok, v, c: R.append({"id": i, "name": n, "ok": ok, "val": v, "crit": c}))   # v152
+    FD.judge(lambda s, t: (out.get(s) or {}).get("res", {}).get(t), lambda i, n, ok, v, c: R.append({"id": i, "name": n, "ok": ok, "val": v, "crit": c}))   # v154
     S, ver = static_checks(); R += S
     R += Y.static(SIM_HTML)
     if a.reg: R += regress_checks(a.reg)
