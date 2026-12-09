@@ -896,7 +896,7 @@ details.glref{margin:6px 0 4px}details.glref summary{cursor:pointer;font-size:12
   <header class="topbar">
     <div class="brand">
       <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L5.5 18a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3L14 9.5V3"/><path d="M7.5 15h9"/></svg></div>
-      <div><h1>정제 탱크 시뮬레이터<span class="ver" title="판 번호 · 빌드 시각(예전 판을 보고 있지 않은지 확인)">v157 · 12-09 11:37</span></h1><div class="sub">가상 정제 운전실 · 자켓 가열 → 충전 컬럼 → 응축 → 초류·본류</div></div>
+      <div><h1>정제 탱크 시뮬레이터<span class="ver" title="판 번호 · 빌드 시각(예전 판을 보고 있지 않은지 확인)">v158 · 12-09 13:22</span></h1><div class="sub">가상 정제 운전실 · 자켓 가열 → 충전 컬럼 → 응축 → 초류·본류</div></div>
     </div>
     <div class="status">
       <p class="phase" id="phase">계산 준비 중</p>
@@ -2677,7 +2677,7 @@ const HMI_GRAD = (() => { const d = new Uint8Array([205, 250]); const tx = new T
 const HMI_TAGS = []; let hmiTagAt = 0;
 /* ===== v131: 2차 응축기 부하율 · 진공 흐름 보기 · 스팀 밸브 옆 개도 게이지(계산은 그대로, 화면만) ===== */
 function c2Load() { return PR && PR.cap2 > 0 && PR.Qv1 != null && PR.c1 != null && !PR.stopped ? 100 * PR.Qv1 * (1 - Math.max(0, Math.min(1, PR.c1))) / PR.cap2 : null; }   /* 2차 응축기 부하율(%) = 1차에서 응축되지 못하고 넘어온 증기의 응축 열(응축기 식의 Qr = Q·(1 − c1)) ÷ 2차 응축 능력 cap2. 능력이 0(L-Brine 차단 · 냉매가 응축 온도보다 뜨거움)이거나 배치가 끝나면 값 없음 — 1차와 같은 규칙 */
-function c2WetTxt() { return PR && (PR.c2Wet || 0) >= 0.5 ? "잠김 " + Math.round(100 * PR.c2Wet) + " %" : ""; }   /* v148: 2차 응축기가 반 넘게 잠기면 부하율 대신(능력이 잠긴 만큼 줄어 부하율이 수천 %로 튐) */
+/* v158: 부하 값 상자의 '잠김 %' 글을 뺐다 — 2차도 1차처럼 늘 부하 %. 잰 값: 스팀 개도 70 % 장면 잠김 0.17 ~ 0.65에서 부하율 101 ~ 103 %(응축기 압력이 올라 1차가 더 응축하고 2차로 넘어오는 증기도 준다). 전 v148: 2차 응축기가 반 넘게 잠기면 부하율 대신(능력이 잠긴 만큼 줄어 부하율이 수천 %로 튐) */
 // 진공 흐름: 구간 압력(계산값) → 구간 압력 차 → 기체가 가는 방향과 세기
 //  구간  AB = 정제기 → 컬럼 상부(충전층 압력 손실)   BC = 컬럼 상부 → 증기 배관 출구(관 마찰 · 가속)   CD = 증기 배관 출구 → 응축기(출구 초킹 뒤의 팽창)
 //        T2 = 1차 응축기 → 2차 응축기   S = 2차 응축기 → 진공펌프 (계산이 응축기와 펌프 쪽을 같은 압력으로 두는 구간: 방향만)
@@ -5621,7 +5621,7 @@ function buildTank(m) {
     hmiTag("TI 컬럼 하부(계산)", "℃", () => PR && PR.Tsec && PR.Tsec.length ? f(PR.Tsec[0], 1) : null, V3(q.xCol - q.rCol - 0.1 * t, q.packY0 + 0.08 * t), t, "L");   // v100: 계기 없음 — 계산값이라 '계산'
     hmiTag("TI 컬럼 중간(계산)", "℃", () => PR && PR.Tsec && PR.Tsec.length ? f(PR.Tsec[Math.floor(PR.Tsec.length / 2)], 1) : null, V3(q.xCol - q.rCol - 0.1 * t, (q.packY0 + q.packY1) / 2), t, "L");
     hmiTag("FI 증발(계산)", "kg/h", () => PR && f(PR.vdot, 1), V3(q.xCol - q.rCol * 0.7, (q.colBase + q.yNz) / 2), t, "L");   /* v105: 목관 왼쪽(오른쪽은 본류 관과 겹침) */
-    hmiTag("E-H072 응축 부하(계산)", "%", () => { const w = c2WetTxt(); if (w) return "=" + w; if (condNoCap(2)) return "=응축 불가"; const v = c2Load(); return v == null ? null : v > 999 ? "=999 % 넘음" : f(v, v < 10 ? 1 : 0); }, V3(q.x2o + 0.04 * t, q.y2c - q.r2 - 0.55 * t), t, "R");   /* v131: 2차 응축기 능력 대비 부하(사용자 '2차 부하') */
+    hmiTag("E-H072 응축 부하(계산)", "%", () => { if (condNoCap(2)) return "=응축 불가";   /* v158: 잠겨도 부하 %(전: 잠김 50 % 넘으면 '잠김 xx %') */ const v = c2Load(); return v == null ? null : v > 999 ? "=999 % 넘음" : f(v, v < 10 ? 1 : 0); }, V3(q.x2o + 0.04 * t, q.y2c - q.r2 - 0.55 * t), t, "R");   /* v131: 2차 응축기 능력 대비 부하(사용자 '2차 부하') */
     { const vp = (k) => () => { const st = VAC.on ? vacState() : null; return st ? f(st.P[k], 2) : null; }, vOn = () => VAC.on;   /* v131: 진공 흐름 — 계기가 없는 자리의 압력(계산값). 정제기 · 펌프 쪽은 위의 PICH071 · PIH093 */
       hmiTag("PI 컬럼 상부(계산)", "mmHg", vp("top"), V3(q.xCol + q.rCol + 0.05 * t, q.colTop - 0.04 * t), t, "R", vOn);
       hmiTag("PI 증기 배관 출구(계산)", "mmHg", vp("exit"), V3(q.xC + 0.04 * t, q.yPipe), t, "R", vOn);
@@ -9402,7 +9402,7 @@ function pid2Frame(now) {
     const set = (k, s) => { if (V[k] && V[k].textContent !== s) V[k].textContent = s; };
     set("TICH071", f(PR.Tmean, 1, " ℃")); { const g = V.TICH071 && V.TICH071.parentNode, bad = tankHotNow(); if (g && g.classList.contains("bad") !== bad) g.classList.toggle("bad", bad); }   /* v133 X53: 3D 값 상자와 같은 경고 색 */ { const L5 = PID2.lbl, on5 = (PR.pumpLiqKg || 0) > 0.5; p2Tog(L5.pumpLiq, on5); p2Tog(L5.lostV, on5); if (on5) { set("pumpLiq", f(PR.pumpLiqKg, 1, " kg/h")); set("lostV", f(PR.lost || 0, 1, " kg")); } }   /* v133 X3 */ set("TIH074", f(PR.TjEff != null ? PR.TjEff : CUR && CUR.Tj, 1, " ℃")); set("WIH071", f(PR.m, 1, " kg")); set("jOpen", CUR ? f(steamShown(), 1, " %") : "–");   /* v133 X19 */
     set("PICH071", f(PR.Pstill, 2, " mmHg")); set("TIH075", f(PR.Thead, 1, " ℃")); set("vdot", f(PR.vdot, 1, " kg/h")); set("TICH071D", tb != null && ((PR.condKg || 0) > 0.05 || (PR.mC1 || 0) > 0.01) ? f(tb, 1, " ℃") : "–");
-    set("FICH073", f(PR.Rkg || 0, 1, " kg/h")); set("FICH072", f(PR.Dkg || 0, 1, " kg/h")); set("WIH073", f(PR.ves.main.A + PR.ves.main.B, 1, " kg")); set("WIH072", f(PR.ves.fore.A + PR.ves.fore.B, 1, " kg")); set("Ppump", f(PR.Ppump != null ? PR.Ppump : PR.Pcond, 2, " mmHg")); set("FIH071", CUR && CUR.heatMode === "steam" ? f(VLV.J ? PR.steamKgh || 0 : 0, 1, " kg/h") : "–"); { const ld = c1Load(); set("C1load", condNoCap(1) ? "응축 불가" : ld == null ? "–" : ld.toFixed(ld < 10 ? 1 : 0) + " %"); } { const ld = c2Load(); set("C2load", c2WetTxt() || (condNoCap(2) ? "응축 불가" : ld == null ? "–" : ld > 999 ? "999 % 넘음" : ld.toFixed(ld < 10 ? 1 : 0) + " %")); } pid2Gauge(); pid2Vac(set, f);   /* v131 */
+    set("FICH073", f(PR.Rkg || 0, 1, " kg/h")); set("FICH072", f(PR.Dkg || 0, 1, " kg/h")); set("WIH073", f(PR.ves.main.A + PR.ves.main.B, 1, " kg")); set("WIH072", f(PR.ves.fore.A + PR.ves.fore.B, 1, " kg")); set("Ppump", f(PR.Ppump != null ? PR.Ppump : PR.Pcond, 2, " mmHg")); set("FIH071", CUR && CUR.heatMode === "steam" ? f(VLV.J ? PR.steamKgh || 0 : 0, 1, " kg/h") : "–"); { const ld = c1Load(); set("C1load", condNoCap(1) ? "응축 불가" : ld == null ? "–" : ld.toFixed(ld < 10 ? 1 : 0) + " %"); } { const ld = c2Load(); set("C2load", condNoCap(2) ? "응축 불가" : ld == null ? "–" : ld > 999 ? "999 % 넘음" : ld.toFixed(ld < 10 ? 1 : 0) + " %");   /* v158: 잠겨도 부하 % */ } pid2Gauge(); pid2Vac(set, f);   /* v131 */
     { const c = "#" + tempColor(PR.Tmean, _p2t).getHexString(); if (PID2.liqC !== c) { PID2.liqC = c; PID2.dyn.tankLiq.style.fill = c; } }   /* v128: 정제기 액 색 = 온도 색(3D와 같은 눈금) */
     if (CUR) { const L = PID2.lbl, t1 = "N-Brine " + f(CUR.Tcw, 1, " ℃"), t2 = "L-Brine " + f(CUR.Tcw2 != null ? CUR.Tcw2 : CUR.Tcw, 1, " ℃"); if (L.Tcw && L.Tcw.textContent !== t1) L.Tcw.textContent = t1; if (L.Tcw2 && L.Tcw2.textContent !== t2) L.Tcw2.textContent = t2; } }
 }
