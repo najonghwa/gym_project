@@ -84,6 +84,8 @@ def judge(g, add):
             t0 = st.get(s); t1 = st.get(s + 1) if st.get(s + 1) is not None else (end_t if s == 4 else None)
             mg = 60 if t0 is None or t1 is None else min(60, (t1 - t0) * 3600 / 4)
             v = [h[6] for h in H if t0 is not None and h[0] >= t0 * 3600 + mg and (t1 is None or h[0] < t1 * 3600 - mg)]
+            if not v and t0 is not None:   # v156: 단계가 기록 간격(점프 중 약 58 s)에 견줘 짧아 앞뒤를 뺀 창에 점이 없으면 그 단계 안의 점 전부(② 전환류 약 1.4분)
+                v = [h[6] for h in H if h[0] >= t0 * 3600 and (t1 is None or h[0] < t1 * 3600)]
             return (min(v), max(v)) if v else (None, None)
         m1, m2, m3, m4 = stage_mv(1), stage_mv(2), stage_mv(3), stage_mv(4)
         ok = (m1[0] is not None and abs(m1[0] - 70) < 0.6 and abs(m1[1] - 70) < 0.6 and Tcut is not None and 90 <= Tcut <= 100 and m2[0] is not None and abs(m2[0] - 26) < 0.6 and abs(m2[1] - 26) < 0.6

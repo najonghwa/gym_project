@@ -896,7 +896,7 @@ details.glref{margin:6px 0 4px}details.glref summary{cursor:pointer;font-size:12
   <header class="topbar">
     <div class="brand">
       <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L5.5 18a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3L14 9.5V3"/><path d="M7.5 15h9"/></svg></div>
-      <div><h1>정제 탱크 시뮬레이터<span class="ver" title="판 번호 · 빌드 시각(예전 판을 보고 있지 않은지 확인)">v155 · 12-09 07:15</span></h1><div class="sub">가상 정제 운전실 · 자켓 가열 → 충전 컬럼 → 응축 → 초류·본류</div></div>
+      <div><h1>정제 탱크 시뮬레이터<span class="ver" title="판 번호 · 빌드 시각(예전 판을 보고 있지 않은지 확인)">v156 · 12-09 09:41</span></h1><div class="sub">가상 정제 운전실 · 자켓 가열 → 충전 컬럼 → 응축 → 초류·본류</div></div>
     </div>
     <div class="status">
       <p class="phase" id="phase">계산 준비 중</p>
@@ -6646,17 +6646,17 @@ function updateMix(p) {
   PR.Dm = (PR.DA * p.A.MW + PR.DB * p.B.MW) / 1000;
 }
 // 응축기: 냉각수 NTU-ε. 남는 면적만큼 응축액을 과냉각하고, 용량이 모자라면 나머지 증기가 2차로 넘어간다
-function condenserState(p, nvInst) {
-  const Tsat = PR.Tsat != null ? PR.Tsat : PR.Thead, Cw = p.mcw / 3600 * 4182;
+function condenserState(p, nvInst, OV) {   /* v156 A: OV가 있으면 그 응축 온도 · 압력으로 c1 · c2만 계산해 돌려준다(PR은 그대로) */
+  const Tsat = OV ? OV.Tsat : PR.Tsat != null ? PR.Tsat : PR.Thead, Cw = p.mcw / 3600 * 4182;
   const Mv = PR.y[0] * p.A.MW + PR.y[1] * p.B.MW, lam = (PR.y[0] * hvapT(p.A, Tsat) * p.A.MW + PR.y[1] * hvapT(p.B, Tsat) * p.B.MW) / Mv * 1000;
   const Q = (PR.vpass != null ? PR.vpass : PR.vdot) / 3600 * lam;
   // 비응축 가스: 리크(압력 상승 시험 mmHg/min × 기체 부피)로 들어온 공기가 증기와 함께 응축기로 간다. 공기가 응축면 앞에 막처럼 쌓여 전열을 떨어뜨린다
   // Colburn–Hougen을 거칠게 줄인 꼴 UA × 1/(1 + 20·y_air): 공기 1 mol% → −17%, 5% → −50%. 상압(바깥과 압력 차 없음)이면 공기가 안 들어온다
   const nAir = p.leak / 60 * 133.322 * (PR.Vhead || 0.1) / (R_GAS * (Tsat + 273.15)) * Math.max(0, (760 - (PR.Pstill || 760)) / 760);   // mol/s
-  { const nV = Math.max(PR.vdot / 3600 / Mv * 1000, nvInst || 0);
-    PR.yAir = nAir + nV > 1e-12 ? nAir / (nAir + nV) : 0; PR.fNC = 1 / (1 + 20 * PR.yAir); }
-  const UA1 = p.UA1 * PR.fNC * (1 - (PR.c1Wet || 0)), UA2 = p.UA2 * PR.fNC * (1 - (PR.c2Wet || 0));   /* v148: 2차도 고인 만큼 잠김 — U자 관이 동체 단면에 고르게 퍼져 있으면 잠긴 관 몫 ≈ 고인 부피 몫(근사) */
-  const Tc2 = p.Tcw2 != null ? p.Tcw2 : p.Tcw, subsC = [p.A, p.B, p.Cs], xc = [PR.xD != null ? PR.xD : PR.y[0], 1 - (PR.xD != null ? PR.xD : PR.y[0]), 0], Pc = Math.max(1e-6, PR.Pcond || PR.Ppump || p.P);
+  let fNC6; { const nV = Math.max(PR.vdot / 3600 / Mv * 1000, nvInst || 0);
+    const yA6 = nAir + nV > 1e-12 ? nAir / (nAir + nV) : 0; fNC6 = 1 / (1 + 20 * yA6); if (!OV) { PR.yAir = yA6; PR.fNC = fNC6; PR.nvInst = nvInst || 0; } }
+  const UA1 = p.UA1 * fNC6 * (1 - (PR.c1Wet || 0)), UA2 = p.UA2 * fNC6 * (1 - (PR.c2Wet || 0));   /* v148: 2차도 고인 만큼 잠김 — U자 관이 동체 단면에 고르게 퍼져 있으면 잠긴 관 몫 ≈ 고인 부피 몫(근사) */
+  const Tc2 = p.Tcw2 != null ? p.Tcw2 : p.Tcw, subsC = [p.A, p.B, p.Cs], xc = [PR.xD != null ? PR.xD : PR.y[0], 1 - (PR.xD != null ? PR.xD : PR.y[0]), 0], Pc = OV ? Math.max(1e-6, OV.Pc) : Math.max(1e-6, PR.Pcond || PR.Ppump || p.P);
   // v117: 포화 한계 — 응축기를 나가는 비응축 가스(리크 공기)는 그 온도의 포화 증기를 실어 간다. S = P_bub(x_D, T_출구)/P, 실려 가는 증기 = n_NC·S/(1 − S). S ≥ 1(브라인이 이슬점보다 뜨거움)이면 응축 없음
   const slipOf = (Tv, nIn) => { const S = bubbleP(xc, subsC, Tv) / Pc; return S >= 1 ? 1 : nIn > 1e-9 ? Math.min(1, nAir * S / (1 - S) / nIn) : 0; };
   const nIn1 = lam > 0 ? Q / lam / Mv * 1000 : 0;
@@ -6668,6 +6668,7 @@ function condenserState(p, nvInst) {
   const Qr = Q * (1 - c1), eps2 = VLV.C2 ? 1 - Math.exp(-UA2 / Cw) : 0, cap2 = eps2 * Cw * Math.max(0, Tsat - Tc2);
   const c2t = VLV.C2 ? (Qr > 0 ? Math.min(1, cap2 / Qr) : 1) : 0, Tw2 = Tc2 + Qr * c2t / Cw, s2 = VLV.C2 ? (c2t < 0.9999 ? 0 : slipOf(Tw2, nIn1 * (1 - c1))) : 1;
   const c2 = Math.min(c2t, 1 - s2);
+  if (OV) return { c1, c2 };
   PR.slip1 = s1; PR.slip2 = s2; PR.Tw2out = VLV.C2 ? Tw2 : null; PR.nAir = nAir;
   PR.L1des = p.Q1des > 0 && VLV.C1 ? 100 * Q / p.Q1des : null; PR.L2des = p.Q2des > 0 && VLV.C2 ? 100 * Q * (1 - c1) / p.Q2des : null;   /* v138: 설계 열량 대비 부하(%) — 1차는 온 증기 전체, 2차는 1차를 빠져나간 몫 */
   PR.Qv1 = Q;   /* v128: 1차 응축기로 온 증기의 응축 열(부하율 = Qv1 ÷ cap1) */ PR.c1 = c1; PR.c2 = c2; PR.Qc = Q1; PR.Qc2 = Qr * c2; PR.cap1 = VLV.C1 ? cap1 : 0; PR.cap2 = VLV.C2 ? cap2 : 0; PR.T1out = T1out; PR.Tw1out = VLV.C1 ? Tw1 : null; PR.lam = lam;
@@ -6675,6 +6676,23 @@ function condenserState(p, nvInst) {
   { const d1 = Tsat - p.Tcw, d2 = Tsat - Tw1, lmtd = d1 > 0 && d2 > 0 && Math.abs(d1 - d2) > 1e-6 ? (d1 - d2) / Math.log(d1 / d2) : Math.max(0, d1);
     const Uk = p.UAmode === "design" && p.A1in > 0 ? p.UA1 / p.A1in : p.Uc; PR.Uk1 = Uk;   /* v138: 설계 열량 방식은 U = UA ÷ 설치 면적(CpHf 21.71 m²에 3.05 W/(m²·K)) */
     PR.lmtd1 = lmtd; PR.Areq1 = lmtd > 0 ? Q1 / (Uk * lmtd) : 0; PR.Ainst1 = p.UAmode === "design" ? p.A1in : p.UA1 / p.Uc; }
+}
+// v156 A: 진공펌프 압력을 이번 걸음 끝의 미응축 증기와 함께 푼다(암시적)
+//   P1 = P0 + (P_ult(L1) − P0)·b,  L1 = L0 + a·(φ(P1) − L0),  φ(P) = 꼭대기 증기 kg/h × (1 − c1(P))·(1 − c2(P))
+//   b = 1 − e^(−dt/τ) (펌프 배기), a = 1 − e^(−dt/20 s) (미응축 증기 고르기, 전과 같음), P_ult(L) = 펌프 설정 + 리크 + 가스 + k·L
+//   φ는 P가 오를수록 줄기만 한다(끓는점이 올라 응축기 온도 차가 커짐) → 이분법으로 해 하나. 평형은 전과 같다
+function pumpImplicit(p, P0, b6, dtp) {
+  const a6 = 1 - Math.exp(-dtp / 20), L0 = Math.max(0, PR.lostkg || 0), kP = PR.kPv, top = PR.topKgH, base = PR.Pult - kP * L0;
+  const Ps = VLV.V ? Math.max(0, PR.Pseal || 0) : 0, xD = PR.xD != null ? PR.xD : PR.y[0], xs = [xD, 1 - xD, 0], subs = [p.A, p.B, p.Cs];
+  const Pa = Math.max(1e-4, P0 + Ps), Ta = bubbleT(xs, subs, Pa) + 273.15, Tb = bubbleT(xs, subs, 2 * Pa) + 273.15;
+  const iTa = 1 / Ta, Bf = Math.log(2) / Math.max(1e-12, iTa - 1 / Tb);   // 두 점으로 ln P = A − B/T
+  const TsAt = (Pc) => 1 / (iTa - Math.log(Math.max(1e-6, Pc) / Pa) / Bf) - 273.15;
+  const lostAt = (Pp) => { const Pc = Pp + Ps, r = condenserState(p, PR.nvInst || 0, { Tsat: TsAt(Pc), Pc }); return top * (1 - r.c1) * (1 - r.c2); };
+  const tgt = (L) => P0 + (Math.min(760, base + kP * L) - P0) * b6;
+  let lo = tgt(L0 * (1 - a6)), hi = tgt(L0 + a6 * (top - L0));
+  if (!(hi > lo)) return false;
+  for (let i = 0; i < 48 && hi - lo > 1e-6 * Math.max(0.01, lo); i++) { const m = (lo + hi) / 2; if (m - tgt(L0 + a6 * (lostAt(m) - L0)) > 0) hi = m; else lo = m; }
+  PR.Ppump = (lo + hi) / 2; return true;
 }
 // 범람 한계 F-인자: 액 부하(흐름 파라미터 F_LV = (L/V)·√(ρv/ρl))가 클수록 내려간다. 충전물 일반 용량선을 거칠게 근사한 값
 const floodCap = (FLV) => 2.5 * (1 - 0.55 * Math.pow(Math.max(0, FLV), 0.35));
@@ -6886,7 +6904,7 @@ function routeVapor(p, nv, nBack) {
   let nTop = nv - nBack;
   // 과냉된 환류액이 꼭대기에서 증기를 더 응축시킨다: 응축기에 닿는 증기는 D·(R+1), 나머지는 컬럼 안 환류
   if (VLV.R && PR.Reff < 1000 && (PR.subR || 0) > 0) { const Rs = PR.Reff * (1 + PR.subR), toCond = nTop * (PR.Reff + 1) / (Rs + 1); out.nL += nTop - toCond; out.nSub = nTop - toCond; nTop = toCond; }   /* v71: 환류가 흐를 때만, 실제 환류와 따로 */
-  const cond1 = nTop * PR.c1, rest = nTop - cond1, cond2 = rest * PR.c2, rest2 = rest - cond2;
+  out.nTop = nTop; const cond1 = nTop * PR.c1, rest = nTop - cond1, cond2 = rest * PR.c2, rest2 = rest - cond2;
   out.n2 = cond2;
   if (VLV.S) out.nLost = rest2; else { out.nSeal += rest2; if (rest2 > 1e-6 * nv) out.sealed = true; }
   const outlet = outOpen();
@@ -6973,10 +6991,14 @@ function processStep(p) {
   const q = M.pipe, Vhead = Math.max(0.01, Math.PI * M.R * M.R * (M.Hs - PR.h) + 2 / 3 * Math.PI * M.R * M.R * M.ht + Math.PI * q.rCol * q.rCol * (q.colHphys || (q.colTop - q.colBase))); PR.Vhead = Vhead;
   // 진공펌프: 배기 시정수 τ = 기체 부피 ÷ 펌프 배기 속도, 리크(압력상승시험 mmHg/min)만큼 도달 진공이 설정값보다 높다. 밸브를 닫으면 리크 속도로 올라온다
   { const S = p.Spump / 3600 * (PCV.man ? Math.max(0, PCV.open) / 100 : 1), tau = Math.max(5, Vhead / Math.max(1e-5, S)), leak = p.leak / 60, P0 = PR.Ppump;   // v86: PCV 수동이면 유효 배기 속도 = 펌프 × 개도
-    { const MvL = Math.max(1e-3, ((PR.y ? PR.y[0] : 0.5) * p.A.MW + (PR.y ? PR.y[1] : 0.5) * p.B.MW) / 1000), nLost = (PR.lostkg || 0) / 3600 / MvL; PR.dPvap = S > 1e-9 ? nLost * R_GAS * ((PR.Tsat != null ? PR.Tsat : 25) + 273.15) / S / 133.322 : 0; if (PR.gl && PR.gl.nGas > 0 && S > 1e-9) PR.dPvap += PR.gl.nGas * R_GAS * 298.15 / S / 133.322; }   /* v97: 받는 탱크에서 빠진 가스도 펌프 부하 */   // v95: 응축 못 한 증기가 펌프로 몰린 만큼(Q = S·P)
+    { const MvL = Math.max(1e-3, ((PR.y ? PR.y[0] : 0.5) * p.A.MW + (PR.y ? PR.y[1] : 0.5) * p.B.MW) / 1000), nLost = (PR.lostkg || 0) / 3600 / MvL; PR.dPvap = S > 1e-9 ? nLost * R_GAS * ((PR.Tsat != null ? PR.Tsat : 25) + 273.15) / S / 133.322 : 0; PR.kPv = S > 1e-9 ? R_GAS * ((PR.Tsat != null ? PR.Tsat : 25) + 273.15) / S / 133.322 / 3600 / MvL : 0;   /* v156 A: 미응축 증기 1 kg/h가 올리는 압력 mmHg */ if (PR.gl && PR.gl.nGas > 0 && S > 1e-9) PR.dPvap += PR.gl.nGas * R_GAS * 298.15 / S / 133.322; }   /* v97: 받는 탱크에서 빠진 가스도 펌프 부하 */   // v95: 응축 못 한 증기가 펌프로 몰린 만큼(Q = S·P)
     PR.tauP = tau; PR.Pult = Math.min(760, p.P + leak * tau + (PR.dPvap || 0));
-    if (VLV.S) PR.Ppump += (PR.Pult - PR.Ppump) * (1 - Math.exp(-dtp / tau)); else PR.Ppump = Math.min(760, PR.Ppump + leak * dtp);
-    if (Math.abs(PR.Ppump - P0) > 0.01 * Math.max(0.05, P0)) updateMix(p); }
+    let imp6 = false;
+    if (VLV.S) { const b6 = 1 - Math.exp(-dtp / tau);
+      if (dtp > 0 && VLV.V && !PR.stopped && (PR.topKgH || 0) > 1e-3 && PR.kPv > 0 && PR.Pult < 760) imp6 = pumpImplicit(p, P0, b6, dtp);   /* v156 A */
+      if (!imp6) PR.Ppump += (PR.Pult - PR.Ppump) * b6; }
+    else PR.Ppump = Math.min(760, PR.Ppump + leak * dtp);
+    if (Math.abs(PR.Ppump - P0) > (imp6 ? 0.001 : 0.01) * Math.max(0.05, P0)) updateMix(p); }   /* v156 A: 암시적으로 풀었으면 끓는점도 그 압력으로(0.1 %) */
   glStep(p, dtp);   // v97: 유출관 가스 록(받는 탱크 압력 · 액봉)
   const cellE = PR.mix.rho * PR.mix.cp * Math.pow(F.dx, 3);
   const dEx = Math.max(0, th.sumEx - PR.exPrev) * cellE, dHq = (th.sumHq - PR.hqPrev) * cellE;
@@ -7230,7 +7252,7 @@ function processStep(p) {
     PR.Eout += (kA + kB + eA + eB) * PR.mix.cp * (PR.Tbub - p.T0);
     const toKgH = (q) => q * Mv / 1000 / dtp * 3600, aS = 1 - Math.exp(-dtp / 20);   // 유량 표시는 시정수 20초(공정 시간)로 고른다: 한 걸음짜리 튐이 범람 판정을 흔들지 않게
     const fR0 = PR.Rkg || 0, fD0 = PR.Dkg || 0;   // v98
-    PR.Lkg += (toKgH(flows.nL) - PR.Lkg) * aS; PR.Rkg = (PR.Rkg || 0) + (toKgH(Math.max(0, flows.nL - flows.nBack - (flows.nSub || 0))) - (PR.Rkg || 0)) * aS;   /* v73: 과냉 추가 응축(컬럼 안)은 빼고 R 관 유량만 */ PR.backKg = (PR.backKg || 0) + (toKgH(flows.nBack) - (PR.backKg || 0)) * aS;   /* v65: 실제 환류(R 관)와 컬럼 안 예열·벽 응축을 나눈다 */ PR.Dkg += (toKgH(flows.nD) - PR.Dkg) * aS; if (PR.glf && PR.glf.t === PR.t) { PR.Rkg = fR0 + (PR.glf.Rk - fR0) * aS; PR.Dkg = fD0 + (PR.glf.Dk - fD0) * aS; }   /* v98: 현장 방식은 고인 액에서 나간 몫까지 */ PR.m2kg += (toKgH(flows.n2) - PR.m2kg) * aS; PR.lostkg += (toKgH(flows.nLost) - PR.lostkg) * aS;
+    PR.Lkg += (toKgH(flows.nL) - PR.Lkg) * aS; PR.Rkg = (PR.Rkg || 0) + (toKgH(Math.max(0, flows.nL - flows.nBack - (flows.nSub || 0))) - (PR.Rkg || 0)) * aS;   /* v73: 과냉 추가 응축(컬럼 안)은 빼고 R 관 유량만 */ PR.backKg = (PR.backKg || 0) + (toKgH(flows.nBack) - (PR.backKg || 0)) * aS;   /* v65: 실제 환류(R 관)와 컬럼 안 예열·벽 응축을 나눈다 */ PR.Dkg += (toKgH(flows.nD) - PR.Dkg) * aS; if (PR.glf && PR.glf.t === PR.t) { PR.Rkg = fR0 + (PR.glf.Rk - fR0) * aS; PR.Dkg = fD0 + (PR.glf.Dk - fD0) * aS; }   /* v98: 현장 방식은 고인 액에서 나간 몫까지 */ PR.m2kg += (toKgH(flows.n2) - PR.m2kg) * aS; PR.lostkg += (toKgH(flows.nLost) - PR.lostkg) * aS; PR.topKgH = toKgH(flows.nTop || 0);   /* v156 A: 응축기로 간 증기 kg/h(펌프 압력 풀이에 씀) */
     { const aF = 1 - Math.exp(-dtp / 20), A = PR.frA || (PR.frA = { nv: 0, L: 0, back: 0, D: 0, n2: 0, lost: 0, seal: 0, held: 0 }), cur = { nv, L: flows.nL - flows.nBack, back: flows.nBack, D: flows.nD, n2: flows.n2, lost: flows.nLost, seal: flows.nSeal, held: flows.nHeldC || 0, rfx: rfxW135 }; if (A.rfx == null) A.rfx = 0;   /* v135 J: 증기 점 몫 = 환류관으로 들어간 증기(끝까지 지나는 몫 포함) */   // v46: 공정 20초 평균
       for (const k in A) A[k] += (cur[k] / dtp - A[k]) * aF;
       PR.passS = PR.passS == null ? PR.pass : PR.passS + (PR.pass - PR.passS) * aF;
@@ -7265,7 +7287,7 @@ function processStep(p) {
       const fm = ves.fore.A + ves.fore.B;
       if (!OP.manual && ((p.swMode === "T" && PR.Thead >= p.swT) || (p.swMode === "M" && fm >= p.swM))) switchCut(p);
     }
-  } else { if (PR.rfx) rfxIdle(p, dtp);   /* v135 J */ const kd = Math.exp(-dtp / 20); PR.Rkg = (PR.Rkg || 0) * kd; PR.backKg = (PR.backKg || 0) * kd; PR.Lkg *= kd; PR.Dkg *= kd; PR.m2kg *= kd; PR.lostkg *= kd;   /* v74: 0.7배 → 시정수 20 s */
+  } else { if (PR.rfx) rfxIdle(p, dtp);   /* v135 J */ const kd = Math.exp(-dtp / 20); PR.Rkg = (PR.Rkg || 0) * kd; PR.backKg = (PR.backKg || 0) * kd; PR.Lkg *= kd; PR.Dkg *= kd; PR.m2kg *= kd; PR.lostkg *= kd; PR.topKgH = 0;   /* v74: 0.7배 → 시정수 20 s */
     if (OP.manual && !OP.free && outOpen()) PR.ficDebt = Math.min(Math.max(0, OP.fic.sv || 0) / 60, (PR.ficDebt || 0) + Math.max(0, OP.fic.sv || 0) / 3600 * dtp); PR.vpassRaw = 0; PR.throttle = 0; PR.PbackRaw = 0; }
   // 밀폐로 쌓인 증기 → 압력 (이상기체, 액 위 빈 공간 + 컬럼). 출구가 열리면 서서히 빠진다
   { const q = M.pipe, Vhead = Math.max(0.01, Math.PI * M.R * M.R * (M.Hs - PR.h) + 2 / 3 * Math.PI * M.R * M.R * M.ht + Math.PI * q.rCol * q.rCol * (q.colHphys || (q.colTop - q.colBase)));
