@@ -896,7 +896,7 @@ details.glref{margin:6px 0 4px}details.glref summary{cursor:pointer;font-size:12
   <header class="topbar">
     <div class="brand">
       <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L5.5 18a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3L14 9.5V3"/><path d="M7.5 15h9"/></svg></div>
-      <div><h1>정제 탱크 시뮬레이터<span class="ver" title="판 번호 · 빌드 시각(예전 판을 보고 있지 않은지 확인)">v156 · 12-09 09:41</span></h1><div class="sub">가상 정제 운전실 · 자켓 가열 → 충전 컬럼 → 응축 → 초류·본류</div></div>
+      <div><h1>정제 탱크 시뮬레이터<span class="ver" title="판 번호 · 빌드 시각(예전 판을 보고 있지 않은지 확인)">v157 · 12-09 11:37</span></h1><div class="sub">가상 정제 운전실 · 자켓 가열 → 충전 컬럼 → 응축 → 초류·본류</div></div>
     </div>
     <div class="status">
       <p class="phase" id="phase">계산 준비 중</p>
@@ -3353,12 +3353,12 @@ function dsfVapFrame(dt) {
   DSF.hv = hv; DSF.yv = yv;
   const set = (k, tgtD, tgtF, sp, qq) => { const E = V[k]; if (!E) return; E.tgtD = tgtD; E.tgtF = Math.max(0, Math.min(E.len, tgtF)); E.sp = sp; E.q = qq; };
   // 정제기 위 공간 · 목관 · 컬럼
-  { const E = V.head, S = DS.ves.still; if (E && S) { const sf = M && typeof M.surfY === "function", yR = sf ? M.surfY(0.86 * M.R, 0) : S.level, yC = sf ? M.surfY(0, 0) : S.level, y0 = Math.min(S.level, yC), y1 = DSF.headTop;   /* v138: 띠 밑 = 액면 가장 낮은 곳, 액면 아래는 셰이더가 버림 */
+  { const E = V.head, S = DS.ves.still; if (E && S) { const sf = M && typeof M.surfY === "function", vx7 = DSF.vxF, hL7 = vx7 && PR && Number.isFinite(PR.h) ? PR.h : null, yR = hL7 != null ? hL7 + vx7(0.86 * M.R) : sf ? M.surfY(0.86 * M.R, 0) : S.level, yC = hL7 != null ? hL7 + vx7(0) : sf ? M.surfY(0, 0) : S.level,   /* v157 ③: 김 띠 액면 자르기도 지금 액위의 와류로(전: M을 만든 때 액위 — 최대 8.75 cm 위) */ y0 = Math.min(S.level, yC), y1 = DSF.headTop;   /* v138: 띠 밑 = 액면 가장 낮은 곳, 액면 아래는 셰이더가 버림 */
     for (const pt of E.parts) { const un = pt.mt.uniforms; un.uClip.value = sf ? 1 : 0; un.uYc.value = yC + 0.002 * DSF.u; un.uYr.value = yR + 0.002 * DSF.u; un.uRr.value = 0.86 * M.R; }   const hs = Math.max(0.02 * T, y1 - y0); E.len = hs;
     for (const pt of E.parts) { pt.ms.scale.y = hs; pt.ms.position.y = y0 + hs / 2; pt.mt.uniforms.uLen.value = hs; }
     set("head", dsfG(qE), qE > 0 ? hs * dsfC01(Math.max(hv, h)) : 0, Uv * VS.k0, qE); } }
   set("neck", dsfG(qE), qE > 0 ? V.neck.len * dsfC01(Math.max(hv, h) - 1) : 0, Uv * VS.kc, qE);
-  { const E = V.col, Hc = q.colTop - q.colBase; const yF0 = q.colBase + dsfC01(VF.vis || 0) * Hc; let yF = yF0; if (dotsOn) yF = Math.min(yF, Math.max(yv, h >= 5 ? q.colTop : -1e9)); if (dotsOn && E && qE > 0 && E.tgtF > 0) yF = Math.max(yF, Math.min(yF0, q.colBase + E.tgtF));   /* v136 X24: 끓는 동안 증기 점이 컬럼 안에 잠깐 없어도(끓기 시작 — 점이 적다) 이미 간 높이는 지킨다 — 예열 전선(VF.vis) 아래로 내려갈 때만 따라 내려감. 전: 앞머리가 0으로 되돌아가 '컬럼 김'이 깜빡이는 사이 맺힘 액막 · 방울이 먼저 보였다 */ if (P && P.vpTop) yF = q.colTop + 0.03 * DSF.u;   // 예열 전선(구간 온도로 계산 · VF.vis)과 증기 점이 간 높이 중 낮은 쪽
+  { const E = V.col, Hc = q.colTop - q.colBase; const yF0 = q.colBase + dsfC01(VF.vis || 0) * Hc; let yF = yF0; if (dotsOn) { const in7 = Math.max(hv, h) >= 2 || (E && qE > 0 && E.tgtF > 0); yF = Math.min(yF, Math.max(in7 ? Math.max(q.packY1, yv) : yv, h >= 5 ? q.colTop : -1e9)); } if (dotsOn && E && qE > 0 && E.tgtF > 0) yF = Math.max(yF, Math.min(yF0, q.colBase + E.tgtF));   /* v157 ①: 증기가 컬럼에 들어온 뒤(앞머리 ≥ 목관 끝 · 띠가 이미 컬럼에 있음) 충전층 안은 예열 전선(VF.vis) 그대로 — 전: 그리지 않는 증기 점의 최고 높이에 묶여 한 장에 컬럼의 12 ~ 14 %씩 뛰었고 응축 액막도 같이 생겼다. 충전층 위 빈 공간(꼭대기를 넘는 증기)은 전처럼 증기 점 — 그 뒤 증기 배관 띠와 같은 기준 */   /* v136 X24: 끓는 동안 증기 점이 컬럼 안에 잠깐 없어도(끓기 시작 — 점이 적다) 이미 간 높이는 지킨다 — 예열 전선(VF.vis) 아래로 내려갈 때만 따라 내려감. 전: 앞머리가 0으로 되돌아가 '컬럼 김'이 깜빡이는 사이 맺힘 액막 · 방울이 먼저 보였다 */ if (P && P.vpTop) yF = q.colTop + 0.03 * DSF.u;   // 예열 전선(구간 온도로 계산 · VF.vis)과 증기 점이 간 높이 중 낮은 쪽
     set("col", dsfG(qE), qE > 0 ? yF - q.colBase : 0, Uv * VS.kc, qE);
     { const X = P && P.rfx, Er = V.rfx; if (Er) { const reach = q.colBase + (V.col ? V.col.f || 0 : 0) >= q.yRf - 1e-4, onR = !!(X && X.on && X.Wv > 0 && reach && live); let fr = 0;   /* v138: 빈 환류관 김 띠 — 컬럼 김 띠가 노즐 높이에 닿은 뒤, 진하기 ∝ Wv(같은 식) */
       if (onR && X.L) { if (X.mode === "thru") fr = Er.len; else if (typeof dspRfxPath === "function") { const RP = dspRfxPath(q, X); fr = Math.max(0, dspRfxS(RP, X.Lfront || 0) - RP.seg[0].d) * Er.len / Math.max(1e-6, RP.len - RP.seg[0].d); } }   /* v141: 꺾은선 길이 → 그린 관 길이 */
@@ -3879,11 +3879,21 @@ function dsfFrame4(dt) {
     pr.hl = DSF.hl ? DSF.hl.length : 0; }
 }
 /* 정제기 액면 와류 모양: 계산의 액면 식 M.surfY(r)(교반 Nagata 와류, 부피 평균 = p.H)를 반지름 16칸 표로. 벽 쪽 높이 dW만큼 액 몸통을 올리고 액면은 벽 = 0 · 가운데 음수로 — 평균 액면은 PR.h 그대로. 0.3 s마다 */
+/* v157 ③: 와류 높이(반지름 r의 액면 − 평균 액위)를 지금 액위 PR.h로 — buildModel0과 같은 식(Nagata rc · ω, 와류 바닥 상한 H − (C + 0.15 D), 평균은 반지름 60칸).
+   전: M.surfY − M.p.H. M은 액위가 격자 한 칸(8.75 cm)을 넘을 때만 다시 만들어, 상한이 그때 액위로 남았다가 칸을 넘는 순간 한 장에 바뀌었다(스팀 21.1 h: 벽 쪽 16.2 → 10.8 mm) */
+function dsfVxLive() {
+  const p = M.p, H = PR && Number.isFinite(PR.h) ? PR.h : p.H, w = 2 * Math.PI * (p.N || 0);
+  const NV = NAGATA ? nagataVortex(Object.assign({}, p, { H })) : null, Rc = NV ? Math.max(1e-3, NV.rc) : 0.75 * p.D / 2, Om = NV ? NV.om : (M.S || 0) * w;
+  const hRaw = (r) => r < Rc ? Om * Om * r * r / (2 * G) : Om * Om * Rc * Rc / G * (1 - Rc * Rc / (2 * r * r));
+  let sum = 0, area = 0; for (let i = 0; i < 60; i++) { const rr = (i + 0.5) / 60 * M.R; sum += hRaw(rr) * rr; area += rr; }
+  const hm = sum / area; return (r) => hRaw(r) - hm;
+}
 function dsfVortex() {
   const S = DS.ves.still; if (!S || !M || typeof M.surfY !== "function" || performance.now() - (DSF.vxAt || 0) < 300) return; DSF.vxAt = performance.now();
-  const rs = Math.max(1e-3, S.rs || M.R), H = M.p.H, wall = M.surfY(rs, 0), dW = wall - H, un = S.sm.uniforms; let mean = 0, area = 0;
-  for (let i = 0; i < 16; i++) { const r = i / 15 * rs, d = M.surfY(r, 0) - wall; un.uVx.value[i] = d; const w = Math.max(1e-6, r); mean += (d + dW) * w; area += w; }
-  un.uRv.value = rs; DSF.vxW = Number.isFinite(dW) ? dW : 0; DSF.pr.vortex = { wall: +dW.toFixed(4), center: +(M.surfY(0, 0) - H).toFixed(4), meanCheck: +(mean / area).toFixed(4) };
+  const vx = dsfVxLive(); DSF.vxF = vx;
+  const rs = Math.max(1e-3, S.rs || M.R), wall = vx(rs), dW = wall, un = S.sm.uniforms; let mean = 0, area = 0;
+  for (let i = 0; i < 16; i++) { const r = i / 15 * rs, d = vx(r) - wall; un.uVx.value[i] = d; const w = Math.max(1e-6, r); mean += (d + dW) * w; area += w; }
+  un.uRv.value = rs; DSF.vxW = Number.isFinite(dW) ? dW : 0; DSF.pr.vortex = { wall: +dW.toFixed(4), center: +vx(0).toFixed(4), meanCheck: +(mean / area).toFixed(4) };
 }
 /* 느린 PC: 사용자가 표현을 고르지 않았는데(주소 · 저장값 없음) 새 디자인이 초당 20장 아래로 5 s 넘게 이어지면 가벼움으로 바꾸고 한 줄 알린다(표시 규칙 — 재서 정한 값은 진행 기록) */
 function dsfFpsGuard(now) {
