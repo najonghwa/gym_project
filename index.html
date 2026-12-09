@@ -896,7 +896,7 @@ details.glref{margin:6px 0 4px}details.glref summary{cursor:pointer;font-size:12
   <header class="topbar">
     <div class="brand">
       <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L5.5 18a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3L14 9.5V3"/><path d="M7.5 15h9"/></svg></div>
-      <div><h1>정제 탱크 시뮬레이터<span class="ver" title="판 번호 · 빌드 시각(예전 판을 보고 있지 않은지 확인)">v158 · 12-09 13:22</span></h1><div class="sub">가상 정제 운전실 · 자켓 가열 → 충전 컬럼 → 응축 → 초류·본류</div></div>
+      <div><h1>정제 탱크 시뮬레이터<span class="ver" title="판 번호 · 빌드 시각(예전 판을 보고 있지 않은지 확인)">v159 · 12-09 19:30</span></h1><div class="sub">가상 정제 운전실 · 자켓 가열 → 충전 컬럼 → 응축 → 초류·본류</div></div>
     </div>
     <div class="status">
       <p class="phase" id="phase">계산 준비 중</p>
@@ -2862,7 +2862,7 @@ function dsInit() {
   M.pack = Std({ color: 0x7d858c, metalness: 1, roughness: 0.5, envMapIntensity: 0.7, side: THREE.DoubleSide });
   M.glass = Std({ color: 0xcfe0ea, metalness: 0, roughness: 1, transparent: true, opacity: 0.07, envMapIntensity: 0, side: THREE.DoubleSide, depthWrite: false });   // 탱크 · 몸통 유리: 흰 반사 없이 옅은 색 + 테두리만
   M.pipeGlass = new THREE.MeshPhysicalMaterial({ color: 0xe6f0f6, metalness: 0, roughness: 0.03, transmission: 0.95, transparent: true, opacity: 1, envMapIntensity: 0.9, side: THREE.DoubleSide, depthWrite: false });
-  M.jacket = Std({ color: 0xe08a52, metalness: 0.1, roughness: 0.25, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
+  M.jacket = Std({ color: 0xcfe0ea, metalness: 0, roughness: 1, transparent: true, opacity: 0.09, envMapIntensity: 0, depthWrite: false, side: THREE.DoubleSide });   /* v159: 자켓 면 = 유리처럼 무채색(전: 구리색 0xe08a52 · 0.14 + 스팀 붉은 발광 — 액면이 자켓 높이 아래로 내려가면 빈 정제기 안이 갈색으로 보여 '액이 탔다'로 읽혔다). 스팀 표시는 자켓 테두리(M.rimJ) */
   M.coolant = Std({ color: 0x4aa3e6, metalness: 0, roughness: 0.2, transparent: true, opacity: 0.10, depthWrite: false });
   M.floor = Std({ color: 0x39434d, metalness: 0.2, roughness: 0.75, envMapIntensity: 0.5 });
   M.vOpen = Std({ color: 0x104b2b, metalness: 0.05, roughness: 0.6, emissive: 0x26ab63 });   /* v142: 색은 자체 발광(옛 바탕색 0x2fd67c의 0.8배)이 내고 빛 반사는 0.35배만 — 아래를 향한 면(위 원뿔)과 빛 받는 몸통이 같은 초록(전: 초록 · 연초록으로 갈라 보였다) */    // 열림 = 초록
@@ -2896,6 +2896,7 @@ function dsInit() {
   DS.sh = { NOISE, OUT, VSTD, LIQ, SKY };   // 2 ~ 4단계의 김 · 액 재질이 함께 쓴다
   M.rim = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uCol: { value: new THREE.Color(0.62, 0.74, 0.84) } }, vertexShader: VSTD,   // 유리 테두리: 비스듬히 보이는 가장자리만 밝게
     fragmentShader: "uniform vec3 uCol; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.4); gl_FragColor=vec4(uCol,f*0.5);" + OUT + "}" });
+  M.rimJ = M.rim.clone();   /* v159: 자켓 테두리 — 스팀이 들면 주황(세기 kJ, 표시 규칙). 유리 테두리(M.rim)와 셰이더는 같고 색만 따로 */
   // 액면: 실제로 울퉁불퉁 움직이는 면. uAgit = 잔물결(교반), uBoil = 끓음(4단계), uRip · uSrc = 떨어진 자리의 물결(3 · 4단계). 1단계는 uAgit만 쓴다
   const HFN = ["float H(vec2 p){ float t=uTime; float h=(sin(p.x*21.0+t*2.1)+sin(p.y*27.0-t*1.7)+0.6*sin((p.x+p.y)*37.0+t*3.1))*0.33*uAgit;",
     "  h+=(vnoise(vec3(p*30.0,t*2.6))-0.5)*5.0*uBoil+(vnoise(vec3(p*70.0,t*4.0))-0.5)*2.4*uBoil;",
@@ -3038,7 +3039,7 @@ function dsBuild(m) {
   // ---------- 정제기 ----------
   const Hj = Math.min(Math.max(p.Hj, 0), Hs), hjb = hh > 1e-4 ? hh + 0.03 * t : 0;   // 자켓 높이 · 자켓 아래 경판 깊이(지금 장면과 같은 식)
   DS.ves.still = vessel({ x: 0, r: R, y0: hh, y1: Hs, hb: hh, ht: ht, rl: Rj, hl: hjb, nodrain: true, noz: [[-0.19 * u, 0.1 * u, 0.05 * u, 0.07 * u, "man"], [-0.27 * u, -0.06 * u, 0.012 * u, 0.05 * u, "pi"], [-0.06 * u, 0.29 * u, 0.011 * u, 0.045 * u, "ti"]] });
-  if (Hj > hh + 0.005) { const jg = new THREE.CylinderGeometry(Rj + 0.0035 * u, Rj + 0.0035 * u, Hj - hh, 64, 1, true), j = new THREE.Mesh(jg, M.jacket); j.position.set(0, (hh + Hj) / 2, 0); j.renderOrder = 26; root.add(j); rim(jg, 0, (hh + Hj) / 2, 0);
+  if (Hj > hh + 0.005) { const jg = new THREE.CylinderGeometry(Rj + 0.0035 * u, Rj + 0.0035 * u, Hj - hh, 64, 1, true), j = new THREE.Mesh(jg, M.jacket); j.position.set(0, (hh + Hj) / 2, 0); j.renderOrder = 26; root.add(j); rim(jg, 0, (hh + Hj) / 2, 0).material = M.rimJ;   /* v159: 자켓 테두리는 따로 색 */
     const c1 = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.006 * u, Rj + 0.0065 * u, 0.03 * u, 64, 1, true), M.steelSoft); c1.position.set(0, Hj + 0.015 * u, 0); add(c1, true); ring(0, Hj, 0, Rj + 0.0065 * u, 0.006 * u, M.steelSoft); }   // 자켓 덮개판
   if (Hj > 0 && hh > 1e-4) { const jb = new THREE.Mesh(new THREE.SphereGeometry(Rj + 0.0035 * u, 56, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M.jacket); jb.scale.y = hjb / (Rj + 0.0035 * u); jb.position.set(0, hh, 0); jb.renderOrder = 26; root.add(jb); }
   if (Hj > 0) {   // 스팀 배관(빨간 띠): 아래 관에 조절 밸브 TCV-H071. 시안처럼 지금 장면(0.36 T)보다 길게 그린다 — '스팀 유량' 값 상자 기준점은 아래에서 관 끝으로 옮긴다
@@ -3382,7 +3383,7 @@ function dsfVapFrame(dt) {
     set("S", onS ? dsfG(qL) : 0, V.S ? V.S.ff || 0 : 0, Uv, qL); }
   // 스팀: 스팀 관 · 자켓 안 김(진하기 = 자켓에서 응축한 스팀 유량), 자켓 붉은 기
   set("J", qS > 0.05 ? dsfG(qS) : 0, V.J ? V.J.len : 0, 0.5 * T, qS); set("jk", qS > 0.05 ? 0.35 * dsfG(qS) : 0, V.jk ? V.jk.len : 0, 0.25 * T, qS);
-  { const kJ = qS > 0.05 ? Math.min(1, Math.sqrt(qS / 30)) : 0, e = DS.M && DS.M.jacket && DS.M.jacket.emissive; if (e) { DSF.kJ = (DSF.kJ || 0) + (kJ - (DSF.kJ || 0)) * (1 - Math.exp(-(dt || 0) / (DSF.kHi || 1) * DECO_K / 0.5)); e.setRGB(0.25 * DSF.kJ, 0.08 * DSF.kJ, 0.02 * DSF.kJ); } }
+  { const kJ = qS > 0.05 ? Math.min(1, Math.sqrt(qS / 30)) : 0, rj = DS.M && DS.M.rimJ; if (rj) { DSF.kJ = (DSF.kJ || 0) + (kJ - (DSF.kJ || 0)) * (1 - Math.exp(-(dt || 0) / (DSF.kHi || 1) * DECO_K / 0.5)); rj.uniforms.uCol.value.setRGB(0.62 + 0.38 * DSF.kJ, 0.74 - 0.2 * DSF.kJ, 0.84 - 0.6 * DSF.kJ); } }   /* v159: 자켓 면 발광 대신 테두리 색(유리 테두리 색 → 주황) */
   // 따라가기: 진하기는 시정수 0.5 s(화면 시간), 앞머리는 그대로. 흐름이 끊기면 옅어지는 동안 앞머리를 지킨다(다 옅어지면 0)
   const a = 1 - Math.exp(-(dt || 0) / (DSF.kHi || 1) * DECO_K / 0.5);   /* v155 D: 시정수 0.5 s는 실제 시계(v154: 배속 보정한 걸음이라 ×300에서 0.05 s — 가열을 끊는 순간 컬럼 김이 한 프레임에 꺼졌다). 표시 규칙 */
   for (const k in V) { const E = V[k]; E.d += (E.tgtD - E.d) * a; if (E.d < 1e-3 && E.tgtD <= 0) E.d = 0; if (E.tgtD > 0) E.f = E.tgtF; else if (E.d < 0.01) E.f = 0;
@@ -6089,8 +6090,8 @@ function updateJacketColor() {
   if (!jacketMat || !CUR) return;
   const hot = (PR && PR.stopped) || !VLV.J ? 0 : Math.min(1, Math.max(0, ((PR && PR.TjEff != null ? PR.TjEff : CUR.Tj) - 20) / 160));
   const base = STYLE === "steel" ? 0xd6dbe0 : STYLE === "toon" ? 0xeab676 : STYLE === "hmi" ? 0xc9d1d8 : STYLE === "draw" ? 0xffffff : 0x8a949c;
-  jacketMat.color.setHex(base).lerp(new THREE.Color(0xe8552a), (STYLE === "draw" ? 0.6 : 1) * 0.35 * hot);   /* v105: 자켓 주황 옅게(온도는 DCS 값) */ JRIM.color.setHex(isDark() ? 0x9aa6b1 : 0x5b6672).lerp(new THREE.Color(0xff6a2a), hot);
-  if (jacketMat.emissive) jacketMat.emissive.setHex(0xff5a1a).multiplyScalar((STYLE === "steel" ? 0.3 : 0.45) * 0.3 * hot);
+  jacketMat.color.setHex(base);   /* v159: 자켓 면은 바탕색 그대로(전: 스팀 온도만큼 주황 섞기 — 빈 정제기 안이 붉게 보였다). 스팀 표시는 테두리 선 JRIM */   /* v105: 자켓 주황 옅게(온도는 DCS 값) */ JRIM.color.setHex(isDark() ? 0x9aa6b1 : 0x5b6672).lerp(new THREE.Color(0xff6a2a), hot);
+  if (jacketMat.emissive) jacketMat.emissive.setHex(0x000000);   /* v159: 발광 없음 */
 }
 
 // ---------- 단면 ----------
